@@ -6,7 +6,7 @@ import { track } from '@/lib/fa/store'
 export const dynamic = 'force-dynamic'
 
 // Client-side events only; server-side milestones are tracked where they happen.
-const ALLOWED = new Set(['agent_started', 'survey_completed', 'pdf_downloaded', 'war_room_clicked', 'ceo_city_clicked', 'booking_clicked', 'validator_opened'])
+const ALLOWED = new Set(['agent_started', 'survey_completed', 'pdf_downloaded', 'war_room_clicked', 'ceo_city_clicked', 'booking_clicked', 'validator_opened', 'plan_opened', 'pdf_download_clicked'])
 
 export async function POST(req: NextRequest) {
   const { event, props } = await req.json().catch(() => ({}))

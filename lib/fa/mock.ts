@@ -1,8 +1,8 @@
 // Demo-mode outputs used when no ANTHROPIC_API_KEY is configured. They are built from the
 // visitor's own taps so the whole journey can be tested end to end, and the UI labels
 // them as demo content. They are NOT AI analysis.
-import { locationLabel, riskFromEdge } from './quick'
-import type { HumanEdge, Idea, Job, QuickProfile, Validation, ValidationReport, FASession } from './types'
+import { locationLabel, riskFromEdge, safestFirst } from './quick'
+import type { BusinessPlan, HumanEdge, Idea, Job, MarketGap, PlanOption, QuickProfile, Validation, ValidationReport, FASession } from './types'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
 const edge = (a: number, b: number, c: number, d: number, e: number): HumanEdge => ({ trust: a, presence: b, judgment: c, local: d, relationships: e })
@@ -69,43 +69,170 @@ const BY_SKILL: Record<string, { idea: T; role: R }> = {
   },
 }
 
-// Which skill template best matches each interest (used when fewer than 3 skills are picked).
-const SKILL_FOR_INTEREST: Record<string, string[]> = {
-  Technology: ['Coding', 'Data & analysis'], Education: ['Teaching'], 'Health & wellbeing': ['Healthcare & care'], Food: ['Cooking'],
-  'Finance & money': ['Accounts / GST', 'Data & analysis'], 'Creative & media': ['Design', 'Marketing & social media', 'Writing'],
-  'Sports & fitness': ['Teaching'], 'Fashion & beauty': ['Marketing & social media', 'Design'], Travel: ['Customer service'],
-  Environment: ['Operations'], Community: ['Managing people', 'Teaching'], 'Retail & shopping': ['Sales', 'Customer service'],
+// Words in the visitor's own 5 U answers that point to each template.
+const MATCH: Record<string, RegExp> = {
+  Coding: /cod|program|software|web|app|computer|tech|phone/i,
+  Teaching: /teach|tutor|explain|math|study|school|kids|coach/i,
+  Sales: /sell|sales|negotiat|deal/i,
+  'Marketing & social media': /social|instagram|reels|content|market|tiktok|youtube|video/i,
+  Design: /design|draw|art|outfit|style|photo/i,
+  'Accounts / GST': /account|excel|tax|gst|budget|money|finance/i,
+  Operations: /organi|plan|event|trip|operation|schedul/i,
+  'Customer service': /customer|calm|listen|patient|support|people/i,
+  Writing: /writ|blog|edit|story|poem/i,
+  'Data & analysis': /data|analy|numbers|sheet|research/i,
+  Cooking: /cook|food|bake|recipe|meal/i,
+  'Healthcare & care': /care|health|illness|nurse|first aid|sibling|parent|elder/i,
+  'Repairs & hands-on': /fix|repair|sneaker|build|hands/i,
+  'Managing people': /lead|captain|manag|team|organis/i,
 }
 
-export function quick(q: QuickProfile, exclude: string[] = []) {
+function pickTemplates(q: QuickProfile, n: number) {
+  const f = q.fiveU
+  const text = f ? Object.values(f).join(' ') : [...(q.skills ?? []), ...(q.interests ?? []), ...(q.helps ?? [])].join(' ')
+  const hits = Object.keys(BY_SKILL).filter((k) => MATCH[k]?.test(text) || (q.skills ?? []).includes(k))
+  const rest = Object.keys(BY_SKILL).filter((k) => !hits.includes(k))
+  return [...hits, ...rest].slice(0, n)
+}
+
+const short = (t: string) => t.split(/[,.;\n]/)[0].trim().toLowerCase()
+
+export function unlockQuestions(q: QuickProfile) {
+  const s = short(q.fiveU?.survived || 'a hard time')
+  const w = short(q.fiveU?.walked || 'your journey')
+  return [
+    `When you went through "${s}", what was the hardest part day to day?`,
+    'Who or what helped you get through it, and what was missing?',
+    `What did "${w}" teach you that most people your age don't know?`,
+    'Which group of people do you understand from the inside because of this?',
+    'If you could fix one thing so the next person has it easier, what would it be?',
+  ]
+}
+
+export function advantage(q: QuickProfile) {
+  const f = q.fiveU
+  const love = short(f?.love || q.interests?.[0] || 'helping people')
+  const help = short(f?.help || q.helps?.[0] || 'solving problems')
+  const learned = short(f?.learned || q.skills?.[0] || 'what I have learned')
+  const lived = f?.survived?.trim() ? short(f.survived) : f?.walked?.trim() ? short(f.walked) : ''
+  return {
+    statement: `My unfair advantage is that I combine ${learned} with ${love}${lived ? `, and I know ${lived} from the inside` : ''}, so people already trust me with ${help}.`,
+    explanation: `Your skills (U3) and what people come to you for (U2) point in the same direction.${lived ? ' What you came through (U4/U5) lets you see problems most people miss.' : ''}`,
+    strengths: [learned, help, love].map((x) => x.replace(/^\w/, (c) => c.toUpperCase()).slice(0, 30)),
+  }
+}
+
+export function marketGaps(s: FASession): MarketGap[] {
+  const q = s.quick!
+  const where = q.location?.city || locationLabel(q.location) || 'your city'
+  return pickTemplates(q, 5).map((k, i) => ({
+    id: uid(),
+    problem: BY_SKILL[k].idea.problem,
+    who: `${BY_SKILL[k].idea.audience} in ${where}`,
+    why: i < 2 ? 'What you survived and the journey you walked help you see this pain clearly.' : 'People already come to you for help close to this.',
+    uLinks: [i < 2 ? '👁️ U4 Survived' : i < 4 ? '👟 U5 Walked' : '🤝 U2 Help'],
+    advantage: '',
+    willingnessToPay: '',
+  }))
+}
+
+export function opportunities(s: FASession) {
+  const q = s.quick!
   const where = locationLabel(q.location)
-  const fromInterests = q.interests.flatMap((i) => SKILL_FOR_INTEREST[i] ?? [])
-  const pool = [...q.skills, ...fromInterests, ...Object.keys(BY_SKILL)].filter((s, i, a) => a.indexOf(s) === i && BY_SKILL[s])
-  const picked = pool.filter((s) => !exclude.includes(BY_SKILL[s].idea.idea)).slice(0, 3)
-  const ideas: Idea[] = picked.map((s) => {
-    const t = BY_SKILL[s].idea
+  const near = q.location?.city || q.location?.state || where
+  const keys = pickTemplates(q, 10)
+  const ideas: Idea[] = keys.map((k) => {
+    const t = BY_SKILL[k].idea
     return {
       id: uid(), idea: t.idea, description: t.oneLiner, problem: t.problem, audience: where ? `${t.audience} in ${where}` : t.audience,
-      solution: t.solution,
-      whyYou: q.skills.includes(s)
-        ? `It uses your ${s} skills, and people already come to you for ${q.helps[0]?.toLowerCase() ?? 'help'}.`
-        : `It builds on your interest in ${q.interests[0]?.toLowerCase() ?? 'this area'} and your ${q.skills[0] ?? ''} skills.`,
-      risk: riskFromEdge(t.edge), keywords: t.keywords, firstStep: t.firstStep, humanEdge: t.edge, origin: 'generated',
+      solution: t.solution, risk: riskFromEdge(t.edge), keywords: t.keywords, firstStep: t.firstStep, humanEdge: t.edge, origin: 'generated',
     }
   })
-  // Every journey ends with a pitch in the War Room, so no job roles are generated.
-  const jobs: Job[] = []
+  const jobs: Job[] = keys.map((k) => {
+    const r = BY_SKILL[k].role
+    return {
+      id: uid(), title: r.title, emerging: !!r.emerging, description: r.oneLiner,
+      solution: `I bring what people already come to me for to the role: ${short(q.fiveU?.help || q.helps?.[0] || 'helping others')}.`,
+      targetCompanies: near ? [`Small and mid-size businesses in ${near}`, `Agencies and service firms in ${near}`] : ['Small and mid-size businesses', 'Agencies and service firms'],
+      risk: riskFromEdge(r.edge), keywords: r.keywords, portfolioStep: r.portfolioStep, humanEdge: r.edge,
+    }
+  })
+  return { ideas: safestFirst(ideas), jobs: safestFirst(jobs) }
+}
+
+export function improve(action: 'combine' | 'zero-budget' | 'skeptic', ideas: Idea[], job?: Job) {
+  if (action === 'skeptic') {
+    const name = job ? job.title : ideas[0].idea
+    return {
+      criticisms: [
+        { challenge: `Why would anyone pay you instead of a cheaper option for "${name}"?`, response: 'Show one real person who already asked you for this and what they would pay.' },
+        { challenge: 'You have no track record yet.', response: 'Do one small free project this week and collect a written testimonial.' },
+        { challenge: 'AI tools could do part of this soon.', response: 'Lean on the human parts: trust, being there in person and local knowledge.' },
+      ],
+    }
+  }
+  const [a, b] = ideas
+  const idea: Idea =
+    action === 'combine'
+      ? { ...a, id: uid(), idea: `${a.idea} for ${b.audience.split(' in ')[0]}`, audience: b.audience, solution: `${a.solution.replace(/\.$/, '')}, made for ${b.audience.toLowerCase()}.`, origin: 'combine' }
+      : { ...a, id: uid(), idea: `${a.idea} ($0 weekend test)`, solution: `${a.solution.replace(/\.$/, '')}, starting free with WhatsApp and a Google Form.`, firstStep: 'This weekend: offer it free to 3 people you know and ask what they would pay.', origin: 'zero-budget' }
+  return { idea }
+}
+
+export function portfolio(s: FASession, job: Job) {
+  const ua = s.unfairAdvantage?.statement ?? ''
+  const f = s.quick?.fiveU
   return {
-    edge: `You combine ${q.skills.slice(0, 2).join(' and ')} skills with a real interest in ${q.interests[0]?.toLowerCase() ?? 'people'}, so people trust you with ${q.helps[0]?.toLowerCase() ?? 'their problems'}.`,
-    strengths: [...q.skills.slice(0, 2), q.helps[0] ?? 'Helping others'].slice(0, 3),
-    pitchAdvantage: `${q.skills.slice(0, 2).join(' and ')} skills, and people already come to me for ${q.helps[0]?.toLowerCase() ?? 'help'}`,
-    ideas,
-    jobs,
-    nextActions: {
-      thisWeek: ideas[0]?.firstStep ?? 'Talk to five people who have this problem.',
-      in14Days: `Run a small paid pilot of "${ideas[0]?.idea ?? 'your idea'}" with two or three customers.`,
-      in30Days: 'Decide to grow, change or stop, and pitch it in the War Room.',
-    },
+    headline: `Aspiring ${job.title} | ${short(f?.learned || 'skills')} | ${short(f?.help || 'helping people')}`,
+    summary: `${ua.replace(/^My unfair advantage is (that )?(I )?/i, 'I ')} I want to bring this to ${/^[aeiou]/i.test(job.title) ? 'an' : 'a'} ${job.title} role. I learn fast and I care about the people I help.`,
+    advantagePoints: [
+      `❤️ U1 Love: ${short(f?.love || 'what I enjoy')} keeps me motivated in this work.`,
+      `🤝 U2 Help: people already come to me for ${short(f?.help || 'help')}.`,
+      `🧠 U3 Learned: ${short(f?.learned || 'my skills')} is a direct fit for ${job.title}.`,
+      `👁️👟 U4/U5: my own journey helps me understand customers others miss.`,
+    ],
+    moreJobs: [
+      { title: `${job.title.replace(/^(Junior|Senior)\s+/i, '')} Assistant`, why: 'An entry-level way into the same work.' },
+      { title: 'Customer Success Associate', why: 'Uses the trust and patience people already see in you.' },
+      { title: 'Operations Coordinator', why: 'Rewards being organised and reliable.' },
+      { title: 'Community Coordinator', why: 'Fits your local knowledge and relationships.' },
+      { title: 'Project Assistant', why: 'Lets you show you can finish things.' },
+    ],
+    projects: [
+      { title: `Solve one real problem for a local business as ${/^[aeiou]/i.test(job.title) ? 'an' : 'a'} ${job.title}`, problem: job.solution, build: 'A one-page before/after case study of a small improvement you made.', steps: ['Pick one business you know', 'Ask what slows them down', 'Make one small fix for free', 'Write up the before and after'], shows: job.keywords.slice(0, 3).join(', ') },
+      { title: job.portfolioStep, problem: 'Employers want proof you can do the work.', build: 'A short sample of the work, shared online.', steps: ['Choose a small topic', 'Make it with free tools', 'Share it on LinkedIn', 'Ask for one piece of feedback'], shows: 'Initiative and communication' },
+      { title: 'My story as a strength', problem: 'Hiring managers rarely see why you are different.', build: 'A 1-minute video or post about your unfair advantage.', steps: ['Write 5 sentences about your journey', 'Link it to this job', 'Record or post it', 'Add it to your profile'], shows: 'Self-awareness and confidence' },
+    ],
+    skillsToBuild: [...job.keywords.slice(0, 3), 'LinkedIn profile', 'Free online certificate in your field'],
+    thirtyDayPlan: ['Week 1: Update your LinkedIn with this headline and summary', 'Week 2: Finish portfolio project 1', 'Week 3: Finish project 2 and ask for feedback', `Week 4: Apply to 5 ${job.title} roles near you`],
+  }
+}
+
+export function planOptions(job: Job, _advantage: string): PlanOption[] {
+  return [
+    { problem: `New customers wait too long for a reply, so some never come back.`, solution: `As a ${job.title}, I set up a simple same-day response routine and track who drops off.` },
+    { problem: `The team repeats the same manual work every week and loses hours.`, solution: `I map the weekly process, remove one repeated step and show the hours saved.` },
+    { problem: `The company is not visible to younger customers in the local area.`, solution: `I run a small local outreach test and report what brings people in.` },
+  ]
+}
+
+export function businessPlan(job: Job, company: string, chosen: PlanOption, advantageText: string): BusinessPlan['plan'] {
+  return {
+    headline: `Day-one plan: ${job.title} at ${company}`,
+    interviewPitch: `If I apply as a ${job.title} at ${company}, this is the problem I'll solve starting on day one: ${chosen.problem.replace(/\.$/, '')}.`,
+    problem: chosen.problem,
+    solution: chosen.solution,
+    whyMe: advantageText.replace(/^My unfair advantage is (that )?/i, 'I bring this because '),
+    days30: 'Listen and learn: meet the team, map how the work is done today and confirm the problem with real examples.',
+    days60: 'Run one small pilot of the solution with a few customers or one team, and record what changes.',
+    days90: 'Share the results, improve the approach and hand over a simple routine the team can keep using.',
+    measures: ['Time it takes to respond or finish the task', 'Customer or team feedback before and after', 'How many people use the new routine'],
+    resumeTitle: `Day-one business plan for a ${job.title} role (${company})`,
+    resumeBullets: [
+      `Identified a recurring problem for ${company}: ${chosen.problem.replace(/\.$/, '').toLowerCase()}.`,
+      `Designed a 30-60-90 day plan to solve it: ${chosen.solution.replace(/\.$/, '').replace(/^as an? [^,]+, /i, '').toLowerCase()}.`,
+      'Defined clear success measures and a small pilot to prove the approach.',
+    ],
   }
 }
 
@@ -160,6 +287,7 @@ export function validationReport(v: Validation, s: FASession | null): Validation
     assumptions: ['Customers feel the problem often enough to pay.', 'You can reach them through existing networks.'],
     missingInfo: ['Price customers pay today', 'Number of reachable customers', 'Named competitors'],
     mvp: 'A manual version of the service delivered to 3–5 people over two weeks.',
+    requirements: ['Your time: about 5 hours a week to start', 'A phone and free tools (WhatsApp, Google Forms, Canva)', 'A small budget for samples or travel (under $50)', 'Check if your city needs a business licence or permit', 'One or two friends to help test it'],
     sevenDayPlan: ['Day 1: List 20 people who have the problem', 'Day 2: Message 10 of them', 'Day 3: Hold 3 interviews', 'Day 4: Write a one-page offer', 'Day 5: Share a simple landing page', 'Day 6: Ask for pre-orders or deposits', 'Day 7: Review results and decide'],
     thirtyDayPlan: ['Week 1: Customer interviews', 'Week 2: Manual pilot with 3 customers', 'Week 3: Improve the offer from feedback', 'Week 4: First paid customers and decision'],
     interviewQuestions: ['Tell me about the last time this problem happened.', 'What did you do about it?', 'What did that cost you in time or money?', 'What have you tried that did not work?', 'Who else is involved in the decision?', 'What would make a solution worth paying for?'],

@@ -9,7 +9,7 @@ import { AuthForms, type PublicUser } from '@/components/fa/auth-forms'
 import { ErrorNote, Spinner } from '@/components/fa/parts'
 import { downloadMapPdf, downloadValidationPdf } from '@/lib/fa/pdf'
 import { recClass, ui } from '@/lib/fa/ui'
-import type { FASession, Validation } from '@/lib/fa/types'
+import type { BusinessPlan, FASession, Validation } from '@/lib/fa/types'
 
 type Data = {
   user: PublicUser | null
@@ -28,8 +28,14 @@ export default function DashboardPage() {
     if (new URLSearchParams(window.location.search).get('mode') === 'register') setAuthMode('register')
   }, [])
 
+  const [plans, setPlans] = useState<BusinessPlan[]>([])
   const load = useCallback(() => {
-    api<Data>('/api/fa/report').then(setData).catch((e) => setError(e.message))
+    api<Data>('/api/fa/report')
+      .then((d) => {
+        setData(d)
+        if (d.user) api<{ plans: BusinessPlan[] }>('/api/fa/plan').then((r) => setPlans(r.plans)).catch(() => {})
+      })
+      .catch((e) => setError(e.message))
   }, [])
   useEffect(load, [load])
 
@@ -88,7 +94,7 @@ export default function DashboardPage() {
           {!data && !error && <Spinner label="Loading…" />}
           {data && !data.user && (
             <div className="max-w-3xl">
-              <AuthForms key={authMode} compact initialMode={authMode} saveLabel="" heading="Log in or create your account" sub="Your saved ideas, pitches, Career Accelerator Maps and validations live here." onDone={() => load()} />
+              <AuthForms key={authMode} compact initialMode={authMode} saveLabel="" heading="Log in or create your account" sub="Your Opportunity Maps, validations and business plans live here." onDone={() => load()} />
             </div>
           )}
           {data?.user && (
@@ -102,15 +108,15 @@ export default function DashboardPage() {
               </div>
 
               <div>
-                <h2 className={`${ui.h3} mb-4`}>CAREER ACCELERATOR MAPS</h2>
+                <h2 className={`${ui.h3} mb-4`}>OPPORTUNITY MAPS</h2>
                 {data.sessions?.length ? (
                   <div className="grid gap-4 md:grid-cols-2">
                     {data.sessions.map((s) => (
                       <div key={s.id} className={`${ui.card} p-6`}>
                         <p className="text-xs text-gray-500 mb-2">Updated {date(s.updatedAt)} · {s.path ? s.path.toUpperCase() : '—'} · {s.hasMap ? 'Map ready' : 'In progress'}</p>
                         {s.advantage && <p className="text-white font-bold mb-3">{s.advantage}</p>}
-                        <p className="text-sm text-gray-400">#1 idea: <span className="text-gray-200">{s.topIdea ?? '—'}</span></p>
-                        {s.topJob && <p className="text-sm text-gray-400">#1 job: <span className="text-gray-200">{s.topJob}</span></p>}
+                        {s.topIdea && <p className="text-sm text-gray-400">Business ideas, starting with: <span className="text-gray-200">{s.topIdea}</span></p>}
+                        {s.topJob && <p className="text-sm text-gray-400">Job titles, starting with: <span className="text-gray-200">{s.topJob}</span></p>}
                         <div className="mb-5" />
                         <div className="flex flex-wrap gap-2">
                           {s.hasMap ? (
@@ -129,6 +135,24 @@ export default function DashboardPage() {
                   </div>
                 ) : (
                   <p className="text-gray-400">No maps yet. <Link href="/future-accelerator" className={ui.link}>Start your Future Accelerator →</Link></p>
+                )}
+              </div>
+
+              <div>
+                <h2 className={`${ui.h3} mb-4`}>BUSINESS PLANS (HIRED PATH)</h2>
+                {plans.length ? (
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {plans.map((p) => (
+                      <div key={p.id} className={`${ui.card} p-6`}>
+                        <p className="text-xs text-gray-500 mb-2">Created {date(p.createdAt)}</p>
+                        <p className="text-white font-bold mb-1">{p.jobTitle}</p>
+                        <p className="text-sm text-gray-400 mb-5">{p.company}</p>
+                        <Link href={`/future-accelerator/plan?id=${p.id}`} className={ui.btnSm}>OPEN</Link>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-gray-400">No business plans yet. Pick a job title on your <Link href="/future-accelerator" className={ui.link}>Opportunity Map</Link> and click &quot;Create business plan&quot;.</p>
                 )}
               </div>
 

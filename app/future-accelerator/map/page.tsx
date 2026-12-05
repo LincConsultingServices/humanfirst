@@ -6,18 +6,22 @@ import { useSearchParams } from 'next/navigation'
 import { Header } from '@/components/header'
 import { Footer } from '@/components/footer'
 import { api, trackEvent } from '@/components/fa/client'
-import { ErrorNote, MapView, Spinner } from '@/components/fa/parts'
-import { PrintStyles } from '@/components/fa/print-styles'
+import { ErrorNote, Spinner } from '@/components/fa/parts'
+import { CareerMapView, FounderTable, GapsTable, HiredTable, WhatsNext, gapRows, ideasOf, jobsOf } from '@/components/fa/opportunity-map'
 import type { PublicUser } from '@/components/fa/auth-forms'
+import { BOOKING_URL, warRoomUrl } from '@/lib/fa/quick'
 import { downloadMapPdf } from '@/lib/fa/pdf'
 import { ui } from '@/lib/fa/ui'
 import type { FASession } from '@/lib/fa/types'
 
+// A saved Career Accelerator Map (opened from the dashboard). Read-only: validating an idea or
+// generating a portfolio happens on /future-accelerator, which opens this map on this device.
 function MapContent() {
   const params = useSearchParams()
   const [s, setS] = useState<FASession | null>(null)
   const [user, setUser] = useState<PublicUser | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     const id = params.get('id')
@@ -26,13 +30,12 @@ function MapContent() {
       .catch((e) => setError(e.message))
   }, [params])
 
-  const [saving, setSaving] = useState(false)
   async function download() {
     if (!s) return
     setSaving(true)
     try {
       await downloadMapPdf(s, user?.profile)
-      trackEvent('pdf_downloaded', { kind: 'map' })
+      trackEvent('pdf_downloaded', { kind: 'career_map' })
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -42,7 +45,7 @@ function MapContent() {
 
   if (error) return <ErrorNote error={error} />
   if (!s) return <Spinner label="Loading your map…" />
-  if (!s.map) {
+  if (!s.topIdeas.length) {
     return (
       <div className={`${ui.card} p-8`}>
         <p className="text-white font-bold mb-4">You don&apos;t have a Career Accelerator Map yet.</p>
@@ -50,26 +53,26 @@ function MapContent() {
       </div>
     )
   }
+  const idea1 = s.ideas.find((i) => i.id === (s.mapIdeaId ?? s.topIdeas[0]))
+  const job1 = s.jobs.find((j) => j.id === (s.mapJobId ?? s.topJobs[0]))
   return (
-    <>
-      <div className="flex flex-wrap gap-3 mb-8">
+    <div className="grid gap-12">
+      <div className="flex flex-wrap gap-3">
         <button className={ui.btn} onClick={download} disabled={saving}>{saving ? 'PREPARING PDF…' : 'DOWNLOAD PDF'}</button>
-        <button className={ui.btnGhost} onClick={() => window.print()}>Print</button>
-        <Link href="/future-accelerator" className={ui.btnOutline}>BACK TO MY JOURNEY</Link>
+        <Link href="/future-accelerator" className={ui.btnOutline}>VALIDATE AN IDEA OR GENERATE A PORTFOLIO</Link>
       </div>
-      <MapView s={s} profile={user?.profile} />
-      <div id="fa-print" className="hidden bg-white p-2">
-        <MapView s={s} profile={user?.profile} print />
-        <p className="mt-6 text-[10px] text-gray-500">humanfirstbykk.com · Phase 1 – Future Accelerator 2.0</p>
-      </div>
-    </>
+      <GapsTable rows={gapRows(s)} />
+      <FounderTable ideas={ideasOf(s)} title="FOUNDER PATH · MY TOP BUSINESS IDEAS" />
+      <HiredTable jobs={jobsOf(s)} title="HIRED PATH · MY TOP JOB TITLES" />
+      <CareerMapView s={s} name={user?.profile.fullName} idea={idea1} job={job1} />
+      <WhatsNext warRoomHref={warRoomUrl(s.pitchRef, idea1?.idea ?? '')} bookingHref={BOOKING_URL} />
+    </div>
   )
 }
 
 export default function MapPage() {
   return (
     <main className="bg-black text-white min-h-screen">
-      <PrintStyles />
       <Header />
       <section className="px-4 md:px-6 py-12 md:py-16">
         <div className="max-w-6xl mx-auto">

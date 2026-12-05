@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
+import { scoreVerdict } from '@/lib/fa/quick'
 import { recClass, ui } from '@/lib/fa/ui'
 import type { ValidationReport } from '@/lib/fa/types'
 
@@ -36,9 +37,16 @@ const List = ({ items, ordered }: { items: string[]; ordered?: boolean }) =>
     <p className="text-gray-500">None recorded.</p>
   )
 
+const verdictClass = { GOOD: 'bg-[#D4A017] text-black', FAIR: 'border-2 border-[#D4A017] text-[#D4A017]', POOR: 'border-2 border-[#FF6B35] text-[#FF6B35]' }
+
 export function ScoreSummary({ r, print }: { r: ValidationReport; print?: boolean }) {
+  const verdict = scoreVerdict(r.total)
   return (
     <div className={print ? 'border border-gray-300 rounded-lg p-5 mb-5' : `${ui.card} p-6 md:p-8 border-[#D4A017]`}>
+      <div className={`mb-5 rounded-lg px-4 py-3 ${print ? 'border-2 border-black' : verdictClass[verdict.label]}`}>
+        <p className="text-2xl md:text-3xl font-black">{verdict.label === 'GOOD' ? 'Good idea' : verdict.label === 'FAIR' ? 'Fair idea' : 'Poor idea'}</p>
+        <p className={`text-sm font-medium ${print || verdict.label === 'GOOD' ? '' : 'text-gray-200'}`}>{verdict.meaning}</p>
+      </div>
       <div className="flex flex-wrap items-end gap-6 mb-4">
         <div>
           <div className={print ? 'text-[11px] tracking-[0.18em] text-gray-500' : 'text-xs tracking-[0.18em] text-gray-400'}>BUSINESS IDEA SCORE</div>
@@ -47,7 +55,7 @@ export function ScoreSummary({ r, print }: { r: ValidationReport; print?: boolea
         <span className={`inline-block rounded px-4 py-2 text-lg font-black ${print ? 'border-2 border-black' : recClass(r.recommendation)}`}>{r.recommendation}</span>
       </div>
       <p className={print ? 'text-sm text-gray-900 mb-3' : 'text-gray-200 mb-3'}>{r.recommendationReason}</p>
-      <p className={print ? 'text-[10px] text-gray-500' : 'text-xs text-gray-500'}>{DISCLAIMER}</p>
+      <p className={print ? 'text-[10px] text-gray-500' : 'text-xs text-gray-500'}>Score guide: 70–100 good · 50–69 fair · below 50 poor. {DISCLAIMER}</p>
     </div>
   )
 }
@@ -142,6 +150,11 @@ export function ReportSections({ r, print }: { r: ValidationReport; print?: bool
         <p className="pt-2"><strong>Missing information</strong></p>
         <List items={r.missingInfo} />
       </S>
+      {!!r.requirements?.length && (
+        <S title="What you need to start" open>
+          <List items={r.requirements} />
+        </S>
+      )}
       <S title="MVP & action plans">
         <p><strong>Recommended MVP:</strong> {r.mvp}</p>
         <p className="pt-2"><strong>7-day validation plan</strong></p>

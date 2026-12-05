@@ -108,7 +108,7 @@ export function AuthForms({
           <div className="md:col-span-2 space-y-3 text-sm text-gray-300">
             <label className="flex items-start gap-3">
               <input type="checkbox" className="mt-1 accent-[#D4A017]" checked={f.consentEmail} onChange={set('consentEmail')} />
-              <span>Email me a copy of my Career Accelerator Map.</span>
+              <span>Email me a copy of my Opportunity Map.</span>
             </label>
             <label className="flex items-start gap-3">
               <input type="checkbox" className="mt-1 accent-[#D4A017]" checked={f.privacy} onChange={set('privacy')} />

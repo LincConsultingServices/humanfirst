@@ -1,55 +1,38 @@
-// Fixed data and plain rules for the 50-second Future Accelerator survey.
-// Everything here is deterministic application logic (no AI): the chip lists,
-// which "people come to you for" chips to suggest, the location guess, the
-// AI-risk rule and the War Room pitch link.
-import type { HumanEdge, Idea, Risk } from './types'
+// Fixed data and plain rules for the Future Accelerator.
+// Everything here is deterministic application logic (no AI): the 5 U's questions,
+// the location guess, the AI-risk rule, the score verdict and the War Room pitch link.
+import type { FiveU, HumanEdge, Idea, Risk } from './types'
 
-export const INTERESTS = [
-  'Technology', 'Education', 'Health & wellbeing', 'Food', 'Finance & money', 'Creative & media',
-  'Sports & fitness', 'Fashion & beauty', 'Travel', 'Environment', 'Community', 'Retail & shopping',
+// The 5 U's, worded as in the playbook (Station 2 – INSIDE: The 5 U's table).
+// Visitors answer in their own words: three short things per U, a few words each.
+export const FIVE_U: { key: keyof FiveU; u: string; name: string; icon: string; question: string; hint: string; example: string; optional?: boolean }[] = [
+  { key: 'love', u: 'U1', name: 'LOVE', icon: '❤️ HEART', question: 'WHAT MAKES YOU HAPPY?',
+    hint: "Hobbies you lose track of time doing, content you binge, things you'd do all day for free.",
+    example: 'e.g. gaming, cooking for family, anime' },
+  { key: 'help', u: 'U2', name: 'HELP', icon: '🤝 HANDS', question: 'WHAT DO PEOPLE ALWAYS COME TO YOU FOR?',
+    hint: "The compliment you always get, what's easy for you but hard for others, the advice friends ask you for.",
+    example: 'e.g. calming people down, explaining math, fixing phones' },
+  { key: 'learned', u: 'U3', name: 'LEARNED', icon: '🧠 HEAD', question: 'WHAT SKILLS DID YOU EARN?',
+    hint: 'From school, college, courses, a job, a sport, church, a club, a certificate.',
+    example: 'e.g. Excel, coding basics, first aid' },
+  { key: 'survived', u: 'U4', name: 'SURVIVED', icon: '👁️ EYES', question: 'WHAT PAIN AND BATTLES YOU SURVIVED?',
+    hint: "A hard thing you went through, a problem that hurt you, what it forced you to learn. Write only what you're comfortable sharing.",
+    example: 'e.g. moving countries, money stress at home, failing a class', optional: true },
+  { key: 'walked', u: 'U5', name: 'WALKED', icon: '👟 FEET', question: 'WHAT IS YOUR JOURNEY?',
+    hint: 'Problems you solved alone, how you learn and think, the communities you know from the inside. Share only what feels comfortable.',
+    example: 'e.g. translating for my parents, first in family at college', optional: true },
 ]
 
-export const SKILLS = [
-  'Coding', 'Teaching', 'Sales', 'Marketing & social media', 'Design', 'Accounts / GST', 'Operations',
-  'Customer service', 'Writing', 'Data & analysis', 'Cooking', 'Healthcare & care', 'Repairs & hands-on', 'Managing people',
-]
-
-// U2 HELP: what people usually ask someone with each interest for (suggested after U1 is answered).
-const HELPS_BY_INTEREST: Record<string, string[]> = {
-  Technology: ['Fixing tech problems', 'Choosing gadgets and apps'],
-  Education: ['Explaining things simply', 'Exam and study help'],
-  'Health & wellbeing': ['Health and fitness tips'],
-  Food: ['Recipes and cooking tips'],
-  'Finance & money': ['Tax and money questions', 'Budgeting'],
-  'Creative & media': ['Making things look good', 'Writing and editing'],
-  'Sports & fitness': ['Training and fitness plans'],
-  'Fashion & beauty': ['Style and beauty advice'],
-  Travel: ['Planning trips'],
-  Environment: ['Living more sustainably'],
-  Community: ['Organising people and events'],
-  'Retail & shopping': ['Finding a good deal'],
-}
-const GENERAL_HELPS = ['Career advice', 'Listening and support', 'Getting organised']
-
-export function helpsFor(interests: string[]) {
-  const out: string[] = []
-  for (const i of interests) for (const h of HELPS_BY_INTEREST[i] ?? []) if (!out.includes(h)) out.push(h)
-  for (const h of GENERAL_HELPS) if (!out.includes(h)) out.push(h)
-  return out.slice(0, 7)
-}
-
-// U4 SURVIVED (optional)
-export const SURVIVED = [
-  'Moved to a new city or country', 'Lost a job', 'A money setback', 'A health challenge', 'Cared for family', 'A failure I learned from',
-]
-
-// U5 WALKED (optional)
-export const WALKED = [
-  'First in my family at college', 'Small town to big city', 'Worked while studying', 'Grew up in a family business',
-  'Changed careers', 'Life as a parent or carer', 'Lived abroad',
-]
-
-export const LIMITS = { interests: 2, helps: 2, skills: 3, lived: 2, walked: 2 }
+// Three answers per U on screen; at least MIN_ANSWERS before moving to the next question.
+export type FiveUAnswers = Record<keyof FiveU, string[]>
+export const MIN_ANSWERS = 2
+export const emptyAnswers = (): FiveUAnswers => ({ love: ['', '', ''], help: ['', '', ''], learned: ['', '', ''], survived: ['', '', ''], walked: ['', '', ''] })
+export const answeredCount = (list: string[]) => list.filter((a) => a.trim().length >= 2).length
+/** The three answers are stored (and sent to the AI) as one line per U: "a; b; c". */
+export const toFiveU = (a: FiveUAnswers): FiveU =>
+  Object.fromEntries(Object.entries(a).map(([k, list]) => [k, list.map((x) => x.trim()).filter((x) => x.length >= 2).join('; ')])) as unknown as FiveU
+export const fromFiveU = (f: FiveU): FiveUAnswers =>
+  Object.fromEntries(Object.entries(f).map(([k, v]) => [k, [...String(v).split(/\s*;\s*/).filter(Boolean), '', '', ''].slice(0, 3)])) as unknown as FiveUAnswers
 
 // Location from the browser's time zone: no GPS and no permission prompt. Country-level only,
 // because a time zone covers a whole region; the visitor can change it with one tap.
@@ -88,6 +71,18 @@ export function riskFromEdge(h: HumanEdge): Risk {
   if (total >= 7) return 'Low'
   if (total >= 4) return 'Neutral'
   return 'High'
+}
+
+// Playbook Station 4: "Sort both tables safest first (Low risk at the top)."
+const RISK_ORDER: Record<Risk, number> = { Low: 0, Neutral: 1, High: 2 }
+export const safestFirst = <T extends { risk: Risk }>(items: T[]) => [...items].sort((a, b) => RISK_ORDER[a.risk] - RISK_ORDER[b.risk])
+
+// Plain-language verdict for the 100-point validation score, on the same cut-offs as
+// GO (70+) / CONDITIONAL GO (50–69) / NO-GO (below 50).
+export function scoreVerdict(total: number): { label: 'GOOD' | 'FAIR' | 'POOR'; meaning: string } {
+  if (total >= 70) return { label: 'GOOD', meaning: 'This is a good idea to build on. Test it with real customers next.' }
+  if (total >= 50) return { label: 'FAIR', meaning: 'This idea has potential, but some important parts are weak or untested. Fix the low scores below first.' }
+  return { label: 'POOR', meaning: 'This idea is weak right now. Look at the low scores and the pivots below before you spend money on it.' }
 }
 
 // The War Room pitch ("Because I have… / I see a problem… / My solution is…") for any idea.

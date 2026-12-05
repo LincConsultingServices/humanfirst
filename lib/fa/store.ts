@@ -1,7 +1,7 @@
 // Server-only module (uses the filesystem). Never import from client components.
 import { promises as fs } from 'fs'
 import path from 'path'
-import type { FASession, PitchDoc, User, Validation } from './types'
+import type { BusinessPlan, FASession, PitchDoc, Portfolio, User, Validation } from './types'
 
 // Minimal document store: one JSON file per document, grouped by collection.
 // Swap this file for Firestore (or another DB) before production on Cloud Run —
@@ -14,6 +14,8 @@ type Collections = {
   users: User
   validations: Validation
   pitches: PitchDoc
+  plans: BusinessPlan
+  portfolios: Portfolio
 }
 type Name = keyof Collections
 

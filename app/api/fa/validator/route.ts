@@ -75,6 +75,7 @@ export async function POST(req: NextRequest) {
     const user = await currentUser()
 
     if (body.action === 'create') {
+      if (!user) return fail('Please sign in to validate your idea.', 401)
       const now = new Date().toISOString()
       const v: Validation = {
         id: newId('v_'), sessionId: session.id, userId: user?.id, ideaId: body.ideaId, title: body.title, description: body.description,

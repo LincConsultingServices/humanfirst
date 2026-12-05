@@ -1,7 +1,7 @@
 // Server-only email delivery. Reuses the site's existing nodemailer + EMAIL_* configuration.
 import nodemailer from 'nodemailer'
-import { BOOKING_URL, warRoomUrl } from './quick'
-import type { FASession, Profile, Validation } from './types'
+import { BOOKING_URL, scoreVerdict, warRoomUrl } from './quick'
+import type { BusinessPlan, FASession, Validation } from './types'
 
 // Two ways to send (see docs/EMAIL_SETUP.md):
 //  A. Gmail API via Google Cloud OAuth: GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN, EMAIL_USER
@@ -57,27 +57,56 @@ function nextStepsHtml(warRoomHref: string, ideaTitle?: string) {
 </div>`
 }
 
-export function mapEmailHtml(s: FASession, p: Profile) {
-  const idea = s.ideas.find((i) => i.id === s.topIdeas[0])
-  const m = s.map
+const label = (t: string) => `<p style="margin:0 0 4px;color:#9a7410;font-size:12px;letter-spacing:2px;font-weight:bold">${esc(t)}</p>`
+const th = (t: string) => `<th align="left" style="padding:6px 8px;border-bottom:2px solid #D4A017;font-size:11px;color:#555">${esc(t)}</th>`
+const td = (t: unknown, bold = false) => `<td valign="top" style="padding:6px 8px;border-bottom:1px solid #eee;font-size:12px;${bold ? 'font-weight:bold;' : ''}">${esc(t)}</td>`
+
+export function mapEmailHtml(s: FASession, p: { fullName?: string }) {
   const first = (p.fullName || '').trim().split(/\s+/)[0] || 'there'
-  const warRoomHref = warRoomUrl(s.pitchRef, idea?.idea ?? '', 'email')
+  const ideas = s.topIdeas.map((id) => s.ideas.find((i) => i.id === id)).filter(Boolean) as FASession['ideas']
+  const jobs = s.topJobs.map((id) => s.jobs.find((j) => j.id === id)).filter(Boolean) as FASession['jobs']
   return `<!doctype html><html><body style="margin:0;background:#f4f4f4;font-family:Arial,Helvetica,sans-serif">
-<div style="max-width:640px;margin:0 auto;background:#fff">
-<div style="background:#000;padding:24px 28px"><div style="color:#D4A017;font-size:12px;letter-spacing:3px">HUMANFIRST FUTURE ACCELERATOR</div><div style="color:#fff;font-size:26px;font-weight:900;margin-top:6px">Your Career Accelerator Map</div></div>
+<div style="max-width:720px;margin:0 auto;background:#fff">
+<div style="background:#000;padding:24px 28px"><div style="color:#D4A017;font-size:12px;letter-spacing:3px">HUMANFIRST FUTURE ACCELERATOR</div><div style="color:#fff;font-size:26px;font-weight:900;margin-top:6px">Your Opportunity Map</div></div>
 <div style="padding:24px 28px 28px;color:#111;font-size:14px;line-height:1.6">
 <p style="font-size:16px;margin:0 0 12px">Hi ${esc(first)},</p>
-<p style="margin:0 0 12px">Thank you for discovering your opportunities with HumanFirst. Your <b>Career Accelerator Map</b> is attached to this email as a PDF.</p>
-${s.unfairAdvantage ? `<p style="margin:0 0 4px;color:#9a7410;font-size:12px;letter-spacing:2px;font-weight:bold">YOUR EDGE</p><p style="margin:0 0 16px">${esc(s.unfairAdvantage.statement)}</p>` : ''}
-${idea ? `<p style="margin:0 0 4px;color:#9a7410;font-size:12px;letter-spacing:2px;font-weight:bold">YOUR BEST IDEA</p><p style="margin:0 0 6px;font-size:18px;font-weight:900">${esc(idea.idea)}</p><p style="margin:0 0 16px;color:#444">${esc(idea.description)}</p>` : ''}
-${m ? `<div style="border-left:3px solid #D4A017;padding:4px 0 4px 14px;margin:0 0 8px">
-<p style="margin:0 0 6px"><span style="color:#888">Because I have</span> ${esc(m.pitch.advantage)}</p>
-<p style="margin:0 0 6px"><span style="color:#888">I see a problem most people miss:</span> ${esc(m.pitch.problem)}</p>
-<p style="margin:0"><span style="color:#888">My solution is:</span> ${esc(m.pitch.solution)}</p></div>` : ''}
-${m ? `<p style="margin:16px 0 0"><b>This week:</b> ${esc(m.nextActions.thisWeek)}</p>` : ''}
-${nextStepsHtml(warRoomHref, idea?.idea)}
-<p style="margin-top:24px"><a href="${siteUrl()}/future-accelerator" style="color:#9a7410">See your results online</a> · <a href="${siteUrl()}/future-accelerator/dashboard" style="color:#9a7410">My account</a></p>
-<p style="font-size:11px;color:#999;margin-top:24px">You received this because you asked HumanFirst to email your Career Accelerator Map. AI-generated ideas are a starting point to test with real customers, not professional advice.</p>
+<p style="margin:0 0 16px">Here is your <b>Opportunity Map</b>, built from your 5 U's. The full map is attached as a PDF.</p>
+${s.unfairAdvantage ? `<div style="border-left:3px solid #D4A017;padding:4px 0 4px 14px;margin:0 0 20px">${label('MY UNFAIR ADVANTAGE')}<p style="margin:0;font-size:16px;font-weight:bold">${esc(s.unfairAdvantage.statement)}</p></div>` : ''}
+${ideas.length ? `${label('🚀 FOUNDER PATH · BUSINESS IDEAS')}
+<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin:0 0 20px"><tr>${th('#')}${th('Idea')}${th('Target audience')}${th('AI disruption risk')}${th('First step with $0 this week')}</tr>
+${ideas.map((i, n) => `<tr>${td(n + 1)}${td(i.idea, true)}${td(i.audience)}${td(i.risk)}${td(i.firstStep)}</tr>`).join('')}</table>` : ''}
+${jobs.length ? `${label('💼 HIRED PATH · JOB TITLES')}
+<table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin:0 0 8px"><tr>${th('#')}${th('Job title')}${th('Target companies')}${th('AI disruption risk')}${th('First step to build my portfolio this week')}</tr>
+${jobs.map((j, n) => `<tr>${td(n + 1)}${td(`${j.title}${j.emerging ? ' (Emerging)' : ''}`, true)}${td(j.targetCompanies.join(', '))}${td(j.risk)}${td(j.portfolioStep)}</tr>`).join('')}</table>` : ''}
+<p style="margin:16px 0 0">Your next step: open your map, pick the business idea you want to <b>validate</b>, or the job title you want to turn into a <b>business plan</b> for your interview.</p>
+<p style="margin:16px 0 0">${btn(`${siteUrl()}/future-accelerator`, 'OPEN MY OPPORTUNITY MAP')}</p>
+${nextStepsHtml(warRoomUrl(s.pitchRef, '', 'email'))}
+<p style="font-size:11px;color:#999;margin-top:24px">You received this because you asked HumanFirst for your Opportunity Map. Target companies are suggestions, not verified vacancies. AI-generated ideas are a starting point to test, not professional advice.</p>
+</div></div></body></html>`
+}
+
+export function planEmailHtml(p: BusinessPlan, name: string) {
+  const first = (name || '').trim().split(/\s+/)[0] || 'there'
+  const x = p.plan
+  return `<!doctype html><html><body style="margin:0;background:#f4f4f4;font-family:Arial,Helvetica,sans-serif">
+<div style="max-width:640px;margin:0 auto;background:#fff">
+<div style="background:#000;padding:24px 28px"><div style="color:#D4A017;font-size:12px;letter-spacing:3px">HUMANFIRST FUTURE ACCELERATOR · HIRED PATH</div><div style="color:#fff;font-size:24px;font-weight:900;margin-top:6px">${esc(x.headline)}</div></div>
+<div style="padding:24px 28px 28px;color:#111;font-size:14px;line-height:1.6">
+<p style="font-size:16px;margin:0 0 12px">Hi ${esc(first)},</p>
+<p style="margin:0 0 16px">Your business plan for <b>${esc(p.jobTitle)}</b> at <b>${esc(p.company)}</b> is attached as a PDF. Add it to your resume and bring it to your interview.</p>
+<div style="border-left:3px solid #D4A017;padding:4px 0 4px 14px;margin:0 0 16px">${label('MY INTERVIEW PITCH')}<p style="margin:0;font-weight:bold">"${esc(x.interviewPitch)}"</p></div>
+${label('THE PROBLEM I WILL SOLVE')}<p style="margin:0 0 12px">${esc(x.problem)}</p>
+${label('MY SOLUTION')}<p style="margin:0 0 12px">${esc(x.solution)}</p>
+${label('FOR MY RESUME')}<p style="margin:0 0 4px;font-weight:bold">${esc(x.resumeTitle)}</p>
+<ul style="margin:0 0 16px;padding-left:20px">${x.resumeBullets.map((b) => `<li>${esc(b)}</li>`).join('')}</ul>
+<p style="margin:16px 0 0">${btn(`${siteUrl()}/future-accelerator/plan?id=${encodeURIComponent(p.id)}`, 'OPEN MY BUSINESS PLAN')}</p>
+<div style="margin-top:28px;padding:20px;border:1px solid #e5e5e5;border-radius:8px">
+  <div style="color:#9a7410;font-size:12px;letter-spacing:2px;font-weight:bold">PRACTISE YOUR INTERVIEW WITH KK</div>
+  <p style="color:#111;font-size:14px;line-height:1.6;margin:8px 0 16px">Want feedback on your plan before the interview? Book a free 30-minute call with KK.</p>
+  ${btn(BOOKING_URL, 'BOOK A MEETING WITH KK', false)}
+  <p style="color:#888;font-size:12px;margin:12px 0 0">Or open: ${esc(BOOKING_URL)}</p>
+</div>
+<p style="font-size:11px;color:#999;margin-top:24px">You received this because you created a business plan on HumanFirst. The plan is a starting point written with AI: check the company's real situation before your interview.</p>
 </div></div></body></html>`
 }
 
@@ -93,7 +122,8 @@ export function validationEmailHtml(v: Validation, name: string) {
 <div style="padding:20px 28px 28px;color:#111;font-size:14px">
 <p>Hi ${esc(name.split(' ')[0] || 'there')},</p>
 <p>Your Business Idea Validation Report is attached as a PDF.</p>
-<p style="font-size:30px;font-weight:900;margin:16px 0 4px">${r.total}/100 <span style="font-size:16px;color:#9a7410">${esc(r.recommendation)}</span></p>
+<p style="font-size:30px;font-weight:900;margin:16px 0 4px">${r.total}/100 <span style="font-size:16px;color:#9a7410">${scoreVerdict(r.total).label} IDEA · ${esc(r.recommendation)}</span></p>
+<p style="margin:0 0 8px;font-weight:bold">${esc(scoreVerdict(r.total).meaning)}</p>
 <p style="color:#444">${esc(r.recommendationReason)}</p>
 <p style="margin-top:24px"><a href="${siteUrl()}/future-accelerator/validator?id=${encodeURIComponent(v.id)}" style="background:#D4A017;color:#000;padding:12px 20px;border-radius:4px;text-decoration:none;font-size:14px">OPEN MY VALIDATION</a></p>
 ${nextStepsHtml(warRoomUrl(v.id, last.title, 'email'), last.title)}

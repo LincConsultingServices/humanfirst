@@ -38,11 +38,11 @@ const Body = z.discriminatedUnion('action', [Register, Login, Logout])
 
 async function maybeEmailMap(user: User) {
   const s = await currentSession(false)
-  if (!s?.map || !user.profile.consentEmail || s.emailedAt) return { emailed: false }
+  if (!s?.topIdeas.length || !user.profile.consentEmail || s.emailedAt) return { emailed: false }
   if (!emailConfigured()) return { emailed: false, emailNote: 'Email is not set up on this server yet, so download your map PDF instead.' }
   try {
     const pdf = await mapPdfBytes(s, user.profile)
-    const r = await sendMail(user.email, 'Your HumanFirst Career Accelerator Map', mapEmailHtml(s, user.profile), [
+    const r = await sendMail(user.email, 'Your HumanFirst Opportunity Map', mapEmailHtml(s, user.profile), [
       { filename: pdf.filename, content: Buffer.from(pdf.bytes), contentType: 'application/pdf' },
     ])
     if (r.sent) {

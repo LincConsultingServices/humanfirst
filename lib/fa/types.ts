@@ -93,8 +93,9 @@ export interface Refinement {
 export interface CareerMap {
   generatedAt: string
   nextActions: { thisWeek: string; in14Days: string; in30Days: string }
-  pitch: { advantage: string; problem: string; solution: string }
-  strengths: string[]
+  /** Playbook MY PITCH: "Because I have…", "I see a problem…", "My solution is… Only I can build it because…", then the Founder and CEO lines */
+  pitch: { advantage: string; problem: string; solution: string; onlyBecause?: string; founderLine?: string; ceoLine?: string }
+  strengths?: string[]
 }
 
 export interface Profile {
@@ -110,18 +111,100 @@ export interface Profile {
   consentEmail: boolean
 }
 
-/** The 50-second survey: everything the visitor tapped. */
+/** The visitor's 5 U's, in their own words (playbook Station 2: three short things per U). */
+export interface FiveU {
+  love: string
+  help: string
+  learned: string
+  survived: string
+  walked: string
+}
+
+/** Everything the visitor told us before the Opportunity Map was generated. */
 export interface QuickProfile {
   path: CareerPath
-  interests: string[]
-  skills: string[]
-  helps: string[]
-  /** U4 Survived */
-  lived: string[]
-  /** U5 Walked */
+  fiveU?: FiveU
+  /** Older chip-survey answers (sessions saved before the text-box 5 U's). */
+  interests?: string[]
+  skills?: string[]
+  helps?: string[]
+  lived?: string[]
   walked?: string[]
   extra?: string
   location: { city: string; state: string; country: string }
+}
+
+/** A Hired-path business plan: the problem the visitor would solve on day one in the job. */
+export interface PlanOption {
+  problem: string
+  solution: string
+}
+
+/** Hired path: a starter portfolio for one job title. */
+export interface Portfolio {
+  id: string
+  sessionId: string
+  userId: string
+  jobId: string
+  jobTitle: string
+  headline: string
+  summary: string
+  advantagePoints: string[]
+  moreJobs: { title: string; why: string }[]
+  /** description: the 2-line ATS project description */
+  projects: { title: string; problem: string; build: string; steps: string[]; shows: string; description?: string }[]
+  skillsToBuild: string[]
+  thirtyDayPlan: string[]
+  /** ATS SKILLS section: keywords this person can back up from their 5 U's or resume */
+  skills?: string[]
+  /** Details read from the resume PDF they uploaded (the file itself is not stored) */
+  resume?: ResumeData
+  resumeFile?: { name: string; uploadedAt: string }
+  createdAt: string
+  aiMode?: 'live' | 'demo'
+}
+
+/** What the visitor's own resume says, copied from the PDF; nothing added. */
+export interface ResumeData {
+  name: string
+  email: string
+  phone: string
+  location: string
+  links: string[]
+  experience: { title: string; organization: string; location: string; dates: string; bullets: string[] }[]
+  education: { degree: string; school: string; dates: string; details: string }[]
+  projects: { title: string; description: string }[]
+  skills: string[]
+  certifications: string[]
+  achievements: string[]
+  languages: string[]
+}
+
+export interface BusinessPlan {
+  id: string
+  sessionId: string
+  userId: string
+  jobId: string
+  jobTitle: string
+  company: string
+  problem: string
+  solution: string
+  plan: {
+    headline: string
+    interviewPitch: string
+    problem: string
+    solution: string
+    whyMe: string
+    days30: string
+    days60: string
+    days90: string
+    measures: string[]
+    resumeTitle: string
+    resumeBullets: string[]
+  }
+  createdAt: string
+  emailedAt?: string
+  aiMode?: 'live' | 'demo'
 }
 
 /** The War Room pitch for the visitor's chosen idea (read by the War Room via the handoff route). */
@@ -157,6 +240,13 @@ export interface FASession {
   topIdeas: string[]
   topJobs: string[]
   map?: CareerMap
+  /** The visitor's #1 picks shown on the Career Accelerator Map */
+  mapIdeaId?: string
+  mapJobId?: string
+  /** "Interview problem" suggestions per job id, so reopening a job doesn't cost another AI call */
+  planOptions?: Record<string, PlanOption[]>
+  /** Email given at "Download my Opportunity Map" (before any account exists) */
+  leadEmail?: string
   emailedAt?: string
   aiMode?: 'live' | 'demo'
   limitations?: string[]
@@ -205,6 +295,8 @@ export interface ValidationReport {
   assumptions: string[]
   missingInfo: string[]
   mvp: string
+  /** What the founder needs to start (added later; older reports don't have it) */
+  requirements?: string[]
   sevenDayPlan: string[]
   thirtyDayPlan: string[]
   interviewQuestions: string[]
