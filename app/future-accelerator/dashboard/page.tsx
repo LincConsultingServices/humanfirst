@@ -24,8 +24,13 @@ export default function DashboardPage() {
   const [error, setError] = useState<string | null>(null)
   const [emailMsg, setEmailMsg] = useState<Record<string, string>>({})
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login')
+  const [next, setNext] = useState<string | null>(null)
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('mode') === 'register') setAuthMode('register')
+    const q = new URLSearchParams(window.location.search)
+    if (q.get('mode') === 'register') setAuthMode('register')
+    // Where to go after logging in (e.g. back to Join Waitlist). Same-site paths only.
+    const n = q.get('next')
+    if (n && /^\/(?![\/\\])/.test(n)) setNext(n)
   }, [])
 
   const [plans, setPlans] = useState<BusinessPlan[]>([])
@@ -94,7 +99,7 @@ export default function DashboardPage() {
           {!data && !error && <Spinner label="Loading…" />}
           {data && !data.user && (
             <div className="max-w-3xl">
-              <AuthForms key={authMode} compact initialMode={authMode} saveLabel="" heading="Log in or create your account" sub="Your Opportunity Maps, validations and business plans live here." onDone={() => load()} />
+              <AuthForms key={authMode} compact initialMode={authMode} saveLabel="" heading="Log in or create your account" sub="Your Opportunity Maps, validations and business plans live here." onDone={() => (next ? window.location.assign(next) : load())} />
             </div>
           )}
           {data?.user && (

@@ -252,6 +252,19 @@ export interface FASession {
   limitations?: string[]
 }
 
+/** One person's interest in an upcoming feature. Saved before KK is emailed. */
+export interface WaitlistEntry {
+  id: string
+  userId: string
+  feature: string
+  featureName: string
+  pageUrl: string
+  createdAt: string
+  /** Set once KK's notification email has been accepted by the mail server */
+  notifiedAt?: string
+  notifyError?: string
+}
+
 export interface User {
   id: string
   email: string

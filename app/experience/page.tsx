@@ -14,7 +14,8 @@ const experiences = [
     eyebrow: 'LIVE CEO Experience',
     description: 'CEO city is a virtual city where participants interview for roles, get promoted, and gain real CEO and leadership experience running day-to-day operations across a café, grocery store, consulting firm, farmer\'s market, stock exchange, and more.',
     href: 'https://ceocity.humanfirstbykk.com/',
-    cta: 'Enter Ceocity',
+    cta: 'Join Waitlist',
+    waitlist: true,
     image: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/image-dssXmCoi1W75RccwF7VoTv2SdQ9gYK.png',
     imageAlt: 'Isometric CEO City live map with roads, buildings, and company markers',
   },
@@ -64,7 +65,7 @@ export default function ExperiencePage() {
                   <h2 className="text-3xl md:text-4xl font-black mb-4">{experience.title}</h2>
                   <p className="text-gray-300 leading-relaxed mb-7">{experience.description}</p>
                   {'waitlist' in experience && experience.waitlist ? (
-                    <WaitlistButton label={experience.cta} className={ctaClassName} />
+                    <WaitlistButton label={experience.cta} className={ctaClassName} feature="ceo-city" featureName="CEO City" />
                   ) : (
                     <a href={experience.href} className={ctaClassName}>{experience.cta}</a>
                   )}
