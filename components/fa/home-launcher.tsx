@@ -58,7 +58,7 @@ export function HomeLauncher() {
     >
       <div className="flex items-center justify-between border-b border-gray-800 px-4 md:px-6 py-3">
         <div className="flex items-center gap-3">
-          <img src="/humanfirst-logo.png" alt="HUMANFIRST BY KK" className="h-8 md:h-10 w-auto" />
+          <img src="/brand/humanfirst-logo-white-sm.png" alt="HUMANFIRST Leadership Institute, America" className="h-7 md:h-8 w-auto" />
           <span className="hidden sm:inline text-xs tracking-[0.18em] text-gray-400">FUTURE ACCELERATOR 2.0</span>
         </div>
         <div className="flex items-center gap-4">

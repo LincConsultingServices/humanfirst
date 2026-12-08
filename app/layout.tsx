@@ -31,10 +31,10 @@ export const metadata: Metadata = {
     description: 'Transform how you think about your future in an AI-driven world. Live business simulations and entrepreneurial thinking training.',
     images: [
       {
-        url: 'https://humanfirst.app/og-image.jpg',
+        url: '/og-image.jpg',
         width: 1200,
         height: 630,
-        alt: 'humanfirstbykk',
+        alt: 'HUMANFIRST Leadership Institute, America',
       },
     ],
   },
@@ -43,10 +43,14 @@ export const metadata: Metadata = {
     title: 'humanfirstbykk',
     description: 'Entrepreneurial thinking workshops & business simulations',
     creator: '@KKKannabiran',
+    images: ['/og-image.jpg'],
   },
   icons: {
-    icon: '/u.png',
-    apple: '/u.png',
+    icon: [
+      { url: '/brand/favicon.ico', sizes: 'any' },
+      { url: '/brand/u-mark.png', type: 'image/png', sizes: '512x512' },
+    ],
+    apple: '/brand/apple-icon.png',
   },
   metadataBase: new URL('https://humanfirst.app'),
 }
