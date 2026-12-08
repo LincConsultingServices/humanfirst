@@ -36,6 +36,13 @@ export function AboutSection() {
           {/* Content */}
           <div className={`flex h-full flex-col justify-center transition-all duration-700 ${isVisible ? 'animate-slideInRight opacity-100' : 'opacity-0'}`}>
             <div className="space-y-8 max-w-2xl">
+              <Image
+                src="/brand/humanfirst-logo-black.png"
+                alt="HUMANFIRST Leadership Institute, America"
+                width={1138}
+                height={227}
+                className="h-10 md:h-11 w-auto"
+              />
               <p className="text-sm font-medium text-gray-500 tracking-wide">MY YOU</p>
             
             <h2 className="text-3xl md:text-4xl lg:text-5xl font-black leading-tight">

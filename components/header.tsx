@@ -16,16 +16,16 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-50 bg-black border-b border-gray-800 transition-all duration-300">
-      <div className="max-w-7xl mx-auto px-4 md:px-6 py-3 md:py-4 transition-all duration-300">
+      <div className="w-full pl-3 pr-4 md:pl-5 md:pr-6 py-3 md:py-4 transition-all duration-300">
         <div className="flex items-center justify-between">
           {/* Logo */}
-          <Link href="/" className="relative h-10 md:h-12 w-auto">
+          <Link href="/" className="relative h-8 md:h-9 lg:h-11 w-auto shrink-0" aria-label="HumanFirst Leadership Institute, America home">
             <Image
-              src="/humanfirst-logo.png"
-              alt="HUMANFIRST BY KK logo"
-              height={48}
-              width={200}
-              className="object-contain h-10 md:h-12 w-auto"
+              src="/brand/humanfirst-logo-white.png"
+              alt="HUMANFIRST Leadership Institute, America logo"
+              height={299}
+              width={1663}
+              className="object-contain h-8 md:h-9 lg:h-11 w-auto"
               priority
             />
           </Link>
@@ -51,7 +51,8 @@ export function Header() {
 
           {/* Mobile Menu Button */}
           <button 
-            className="md:hidden p-2"
+            className="md:hidden p-2 text-white"
+            aria-label={isOpen ? 'Close menu' : 'Open menu'}
             onClick={() => setIsOpen(!isOpen)}
             suppressHydrationWarning={true}
           >

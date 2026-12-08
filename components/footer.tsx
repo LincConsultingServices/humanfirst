@@ -50,10 +50,10 @@ export function Footer() {
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-8 md:gap-12 mb-12">
           {/* Brand */}
           <div className="space-y-4">
-            <div className="flex flex-col items-start">
-              <div className="text-xs font-bold tracking-wider">KK</div>
-              <div className="text-[10px] font-semibold">humanfirstbykk</div>
-            </div>
+            <Link href="/" className="inline-block" aria-label="HumanFirst Leadership Institute, America home">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/brand/humanfirst-logo-white-sm.png" alt="HUMANFIRST Leadership Institute, America" className="h-10 md:h-11 w-auto" loading="lazy" />
+            </Link>
             <p className="text-xs text-gray-400">
               Build the thinking you wish you had learned earlier.
             </p>
