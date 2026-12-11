@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Download, Loader2, MapPin } from 'lucide-react'
+import { ArrowLeft, Download, LocateFixed, Loader2, LogOut, MapPin, RotateCcw } from 'lucide-react'
 import { BOOKING_URL, FIVE_U, MIN_ANSWERS, answeredCount, emptyAnswers, fromFiveU, guessLocation, toFiveU, warRoomUrl, type FiveUAnswers } from '@/lib/fa/quick'
 import { downloadMapPdf } from '@/lib/fa/pdf'
 import { ui } from '@/lib/fa/ui'
@@ -70,6 +70,8 @@ export function Accelerator({ mode = 'page', onExit }: { mode?: 'page' | 'overla
   // The unfair advantage appears as a pop-up right after the value-unlock questions.
   const [popup, setPopup] = useState(false)
   const [gate, setGate] = useState<{ title: string; sub: string; then: () => void } | null>(null)
+  const [exitOpen, setExitOpen] = useState(false)
+  const [restarting, setRestarting] = useState(false)
   const top = useRef<HTMLDivElement>(null)
   const loadedOnce = useRef(false)
 
@@ -123,6 +125,35 @@ export function Accelerator({ mode = 'page', onExit }: { mode?: 'page' | 'overla
       }
     }
     await run()
+  }
+
+  /** Leaves the accelerator. Progress stays saved (on this device, and in the account when signed in). */
+  function exitNow() {
+    setExitOpen(false)
+    if (onExit) onExit()
+    else window.location.href = '/'
+  }
+
+  /** Clears this journey and starts again at the very beginning. Signed-in users keep the old one in their account. */
+  async function startOver() {
+    setRestarting(true)
+    try {
+      const r = await api<{ session: FASession; user: PublicUser | null }>('/api/fa/session?new=1')
+      setSession(r.session)
+      if (r.user) setUser(r.user)
+    } catch {
+      setSession(null)
+    }
+    writeDraft(null)
+    setDraftState({ fiveU: emptyAnswers(), location: { city: '', state: '', country: '' } })
+    setUStep(0)
+    setQStep(0)
+    setPopup(false)
+    setGate(null)
+    setRestarting(false)
+    setExitOpen(false)
+    trackEvent('journey_restarted')
+    go('landing')
   }
 
   // Validating, the portfolio and the business plan need an account; everything before is free.
@@ -210,12 +241,19 @@ export function Accelerator({ mode = 'page', onExit }: { mode?: 'page' | 'overla
       <div className="mx-auto w-full max-w-7xl px-4 md:px-6 py-10 md:py-16 md:grid md:grid-cols-[250px_minmax(0,1fr)] md:gap-10">
         <Roadmap items={roadmap} />
         <div className={`min-w-0 ${['paths', 'winners', 'map', 'gaps'].includes(screen) ? '' : 'max-w-3xl'}`}>
-          <div className="mb-2 flex justify-end">
+          <div className="mb-4 flex items-center justify-end gap-4">
             {user ? (
               <Link href="/future-accelerator/dashboard" className="text-sm text-gray-400 hover:text-[#D4A017]">My account · {user.profile.fullName.split(' ')[0]}</Link>
             ) : (
               <Link href="/future-accelerator/dashboard" className="text-sm text-gray-400 hover:text-[#D4A017]">Sign in</Link>
             )}
+            <button
+              type="button"
+              onClick={() => setExitOpen(true)}
+              className="inline-flex items-center gap-2 rounded border border-gray-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:border-[#D4A017] hover:text-[#D4A017]"
+            >
+              <LogOut className="h-4 w-4" aria-hidden /> Exit
+            </button>
           </div>
 
           {screen === 'landing' && (
@@ -283,6 +321,31 @@ export function Accelerator({ mode = 'page', onExit }: { mode?: 'page' | 'overla
           )}
         </div>
       </div>
+
+      {exitOpen && (
+        <Modal label="Leave the Future Accelerator" onClose={() => !restarting && setExitOpen(false)}>
+          <p className={`${ui.eyebrow} mb-2`}>EXIT</p>
+          <p className="mb-2 text-xl font-bold text-white">Leave the Future Accelerator?</p>
+          <p className="mb-6 text-sm text-gray-400">
+            {user ? 'Your progress is saved to your account.' : 'Your progress is saved on this device, so you can come back later.'}
+          </p>
+          <div className="grid gap-3">
+            <button type="button" className={`${ui.btn} w-full`} onClick={exitNow} disabled={restarting}>
+              <LogOut className="mr-2 h-4 w-4" aria-hidden /> SAVE AND EXIT
+            </button>
+            <button type="button" className={`${ui.btnOutline} w-full`} onClick={startOver} disabled={restarting}>
+              {restarting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <RotateCcw className="mr-2 h-4 w-4" aria-hidden />}
+              {restarting ? 'STARTING OVER…' : 'START OVER FROM THE BEGINNING'}
+            </button>
+            <p className="text-xs text-gray-500">
+              Start over clears your answers and begins again at step one.{user ? ' Your earlier journey stays in your account.' : ''}
+            </p>
+            <button type="button" className="mt-1 text-sm text-gray-400 underline underline-offset-2 hover:text-[#D4A017]" onClick={() => setExitOpen(false)} disabled={restarting}>
+              Stay here
+            </button>
+          </div>
+        </Modal>
+      )}
 
       {gate && (
         <Modal label={gate.title} onClose={() => setGate(null)} wide>
@@ -362,8 +425,20 @@ function FiveUScreen({ draft, setDraft, step, setStep, onBack, onDone }: {
   const done = answeredCount(answers)
   const ready = done >= MIN_ANSWERS
   const last = step === FIVE_U.length - 1
-  const first = useRef<HTMLInputElement>(null)
-  useEffect(() => first.current?.focus(), [step])
+  const boxes = useRef<(HTMLInputElement | null)[]>([])
+  useEffect(() => boxes.current[0]?.focus(), [step])
+  const next = () => {
+    if (!ready) return boxes.current[answers.findIndex((a) => !a.trim())]?.focus() // show where an answer is still missing
+    if (last) onDone()
+    else setStep(step + 1)
+  }
+  /** Enter moves to the next answer box; from the last box it goes on to the next question. */
+  const onEnter = (i: number) => (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.shiftKey) return // never interrupt typing with an input method (e.g. Vietnamese)
+    e.preventDefault()
+    if (i < 2) boxes.current[i + 1]?.focus()
+    else next()
+  }
 
   return (
     <div>
@@ -377,9 +452,7 @@ function FiveUScreen({ draft, setDraft, step, setStep, onBack, onDone }: {
       <form
         onSubmit={(e) => {
           e.preventDefault()
-          if (!ready) return
-          if (last) onDone()
-          else setStep(step + 1)
+          next()
         }}
       >
         <p className={`${ui.eyebrow} mb-3`}>{q.u} {q.icon} · U {q.name}</p>
@@ -394,7 +467,9 @@ function FiveUScreen({ draft, setDraft, step, setStep, onBack, onDone }: {
             <div key={i} className="flex items-center gap-3">
               <span className="w-6 shrink-0 text-right text-sm font-bold text-[#D4A017]">{i + 1}.</span>
               <input
-                ref={i === 0 ? first : undefined}
+                ref={(el) => { boxes.current[i] = el }}
+                onKeyDown={onEnter(i)}
+                enterKeyHint={i < 2 ? 'next' : last ? 'done' : 'next'}
                 className={ui.input}
                 maxLength={150}
                 value={answers[i]}
@@ -529,8 +604,41 @@ function AdvantageStep({ s, location, popup, onClose, error, onEdit, onNext }: {
 }) {
   const [city, setCity] = useState(location.city || s.location?.city || '')
   const [state, setState] = useState(location.state || s.location?.state || '')
-  // The playbook asks for city and state only; a country guessed from the time zone would be wrong for many visitors.
-  const country = ''
+  // The playbook asks for city and state only; a country guessed from the time zone would be wrong for many
+  // visitors, so the country is only set when the device's own location provides it.
+  const [country, setCountry] = useState('')
+  const [locating, setLocating] = useState(false)
+  const [locateMsg, setLocateMsg] = useState<string | null>(null)
+  const canLocate = typeof navigator !== 'undefined' && 'geolocation' in navigator
+  /** Asks the browser for permission, then fills city and state from the device's location. */
+  const useMyLocation = () => {
+    setLocateMsg(null)
+    setLocating(true)
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const place = await api<Loc>('/api/fa/locate', { json: { lat: pos.coords.latitude, lon: pos.coords.longitude } })
+          setCity(place.city)
+          setState(place.state)
+          setCountry(place.country)
+          trackEvent('location_detected')
+        } catch (e) {
+          setLocateMsg((e as Error).message)
+        } finally {
+          setLocating(false)
+        }
+      },
+      (err) => {
+        setLocating(false)
+        setLocateMsg(
+          err.code === err.PERMISSION_DENIED
+            ? 'Location access was not allowed. You can type your city and state instead, or allow location in your browser settings.'
+            : "We couldn't get your location. Please type your city and state.",
+        )
+      },
+      { enableHighAccuracy: false, timeout: 15_000, maximumAge: 600_000 },
+    )
+  }
   const ready = city.trim().length > 1 || state.trim().length > 1
   const ua = s.unfairAdvantage!
   const statement = (
@@ -558,14 +666,24 @@ function AdvantageStep({ s, location, popup, onClose, error, onEdit, onNext }: {
       >
         <p className={`${ui.eyebrowSm} mb-2`}>STEP 3 · WHAT THE WORLD NEEDS</p>
         <p className="font-bold text-white mb-4">Which city and state are you in?</p>
+        {canLocate && (
+          <div className="mb-4">
+            <button type="button" className={ui.btnGhost} onClick={useMyLocation} disabled={locating} aria-describedby="fa-locate-help">
+              {locating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <LocateFixed className="mr-2 h-4 w-4" aria-hidden />}
+              {locating ? 'FINDING YOUR CITY…' : 'USE MY LOCATION'}
+            </button>
+            <p id="fa-locate-help" className="mt-2 text-xs text-gray-500">Your browser will ask first. We only use it to fill in your city and state, and don&apos;t store it.</p>
+            {locateMsg && <p role="status" className="mt-2 text-sm text-amber-400">{locateMsg}</p>}
+          </div>
+        )}
         <div className="grid gap-3 sm:grid-cols-2 mb-4">
           <div>
             <label className={ui.label} htmlFor="fa-city">CITY</label>
-            <input id="fa-city" className={ui.input} value={city} onChange={(e) => setCity(e.target.value)} autoComplete="address-level2" placeholder="e.g. Fort Lauderdale" />
+            <input id="fa-city" className={ui.input} value={city} onChange={(e) => { setCity(e.target.value); setCountry('') }} autoComplete="address-level2" placeholder="e.g. Fort Lauderdale" />
           </div>
           <div>
             <label className={ui.label} htmlFor="fa-state">STATE</label>
-            <input id="fa-state" className={ui.input} value={state} onChange={(e) => setState(e.target.value)} autoComplete="address-level1" placeholder="e.g. Florida" />
+            <input id="fa-state" className={ui.input} value={state} onChange={(e) => { setState(e.target.value); setCountry('') }} autoComplete="address-level1" placeholder="e.g. Florida" />
           </div>
         </div>
         <button type="submit" className={ui.btn} disabled={!ready}>
@@ -600,7 +718,7 @@ function GapsScreen({ s, error, onNext }: { s: FASession; error: Err; onNext: (s
     <div className="grid gap-8">
       <StationThreeHeader />
       <div>
-        <p className="mb-3 text-gray-300">Here are 5 real, everyday problems people near you face and would <strong className="text-white">pay</strong> to fix. Pick your top 3.</p>
+        <p className="mb-3 text-gray-300">Here are {ai.length} real, everyday problems people near you face and would <strong className="text-white">pay</strong> to fix. Pick your top 3.</p>
         <div className="grid gap-3">
           {ai.map((g, i) => {
             const on = picked.includes(g.id)
@@ -675,8 +793,8 @@ function PathsScreen({ s, aiMode, setSession, onValidate, onPortfolio, onPlan, o
         <StationFourHeader />
         <DemoBadge mode={aiMode} />
       </div>
-      <FounderTable ideas={s.ideas} title="FOUNDER PATH · 10 BUSINESS IDEAS" note="Low risk at the top. Validate any idea to get its report PDF, or Test idea to pitch it in the War Room." onValidate={onValidate} testHref={testIdeaHref(s)} highlight={fresh} />
-      <HiredTable jobs={s.jobs} title="HIRED PATH · 10 JOB TITLES" note="Low risk at the top. Click Generate portfolio on any job title to get your portfolio PDF." onPortfolio={onPortfolio} onPlan={onPlan} />
+      <FounderTable ideas={s.ideas} title={`FOUNDER PATH · ${s.ideas.length} BUSINESS IDEAS`} note="Low risk at the top. Validate any idea to get its report PDF, or Test idea to pitch it in the War Room." onValidate={onValidate} testHref={testIdeaHref(s)} highlight={fresh} />
+      <HiredTable jobs={s.jobs} title={`HIRED PATH · ${s.jobs.length} JOB TITLES`} note={`${s.limitations?.[0] ? `${s.limitations[0]} ` : ''}Low risk at the top. Click Generate portfolio on any job title to get your portfolio PDF.`} onPortfolio={onPortfolio} onPlan={onPlan} />
       <ImprovePanel s={s} setSession={setSession} />
       <div className={`${ui.card} p-6 flex flex-wrap items-center justify-between gap-4`}>
         <p className="text-white font-bold">Happy with the list?</p>

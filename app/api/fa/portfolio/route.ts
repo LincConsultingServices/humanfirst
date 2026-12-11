@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { currentSession, currentUser, newId } from '@/lib/fa/auth'
 import { aiMode, fail, handle, json, rateLimited } from '@/lib/fa/http'
+import * as backend from '@/lib/fa/backend-journey'
 import { portfolio, readResume } from '@/lib/fa/prompts'
 import { get, list, put, track } from '@/lib/fa/store'
 import type { Portfolio } from '@/lib/fa/types'
@@ -38,8 +39,10 @@ export async function POST(req: NextRequest) {
     const s = await currentSession(false)
     const job = s?.jobs.find((j) => j.id === jobId)
     if (!s || !job || (s.userId && s.userId !== user.id)) return fail('That job title was not found. Please go back to your Opportunity Map.', 404)
-    const out = await portfolio(s, job)
-    const p: Portfolio = { id: newId('pf_'), sessionId: s.id, userId: user.id, jobId: job.id, jobTitle: job.title, ...out, createdAt: new Date().toISOString(), aiMode: aiMode() }
+    // FA_AI_BACKEND=1: jobs that came from the backend get their portfolio there too.
+    const onBackend = backend.journeyOnBackend() && !!job.backendId
+    const out = onBackend ? await backend.jobPortfolio(s, job, req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()) : await portfolio(s, job)
+    const p: Portfolio = { id: newId('pf_'), sessionId: s.id, userId: user.id, jobId: job.id, jobTitle: job.title, ...out, createdAt: new Date().toISOString(), aiMode: onBackend ? 'live' : aiMode() }
     await put('portfolios', p.id, p)
     await track('portfolio_generated', { sessionId: s.id, userId: user.id, job: job.title })
     return json({ portfolio: p })

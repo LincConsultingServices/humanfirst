@@ -54,6 +54,11 @@ export interface Idea {
   /** Why this fits the person, one sentence */
   whyYou?: string
   origin?: 'generated' | 'combine' | 'zero-budget'
+  /** Set when the idea came from the Human First Backend */
+  backendId?: string
+  /** Backend research: claims with the web source they came from, and what is still unproven */
+  evidence?: { claim: string; url: string; title: string }[]
+  assumptions?: string[]
 }
 
 export interface Job {
@@ -67,6 +72,12 @@ export interface Job {
   keywords: string[]
   portfolioStep: string
   humanEdge: HumanEdge
+  /** Set when the job came from the Human First Backend */
+  backendId?: string
+  /** true only for a live listing from a job board (sourceUrl links to it); false = AI-suggested role, not a vacancy */
+  verified?: boolean
+  sourceUrl?: string
+  sourceName?: string
 }
 
 export interface MarketGap {
@@ -250,6 +261,8 @@ export interface FASession {
   emailedAt?: string
   aiMode?: 'live' | 'demo'
   limitations?: string[]
+  /** Backend business ideas found at Step 3, kept for Step 4 */
+  backendIdeas?: Idea[]
 }
 
 /** One person's interest in an upcoming feature. Saved before KK is emailed. */
@@ -344,4 +357,6 @@ export interface Validation {
   messages: { role: 'user' | 'assistant'; content: string }[]
   versions: { version: number; title: string; description: string; report: ValidationReport; at: string }[]
   aiMode?: 'live' | 'demo'
+  /** Set when the advisor and reports run on the Human First Backend */
+  backendId?: string
 }
