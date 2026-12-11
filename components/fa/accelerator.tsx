@@ -308,6 +308,7 @@ export function Accelerator({ mode = 'page', onExit }: { mode?: 'page' | 'overla
               s={s}
               error={error}
               onNext={(selected, own) => step('Generating 10 business ideas and 10 job titles', { task: 'opportunities', selected, own }, 'paths', 'gaps', () => writeDraft(null))}
+              onRefresh={() => step('Finding real problems people will pay to fix', { task: 'gaps', location: s.location ?? draft.location }, 'gaps', 'gaps')}
             />
           )}
           {screen === 'paths' && s && has.paths && (
@@ -703,7 +704,7 @@ function AdvantageStep({ s, location, popup, onClose, error, onEdit, onNext }: {
 
 // ---------------------------------------------------------------- Station 3 · MARKET GAP THAT YOU CAN SOLVE
 
-function GapsScreen({ s, error, onNext }: { s: FASession; error: Err; onNext: (selected: string[], own: { problem: string; who: string }[]) => void }) {
+function GapsScreen({ s, error, onNext, onRefresh }: { s: FASession; error: Err; onNext: (selected: string[], own: { problem: string; who: string }[]) => void; onRefresh: () => void }) {
   const ai = s.gaps.filter((g) => !g.id.startsWith('own_'))
   const [picked, setPicked] = useState<string[]>(() => s.selectedGaps.filter((id) => ai.some((g) => g.id === id)))
   const [own, setOwn] = useState<{ problem: string; who: string }[]>(() =>
@@ -719,6 +720,16 @@ function GapsScreen({ s, error, onNext }: { s: FASession; error: Err; onNext: (s
       <StationThreeHeader />
       <div>
         <p className="mb-3 text-gray-300">Here are {ai.length} real, everyday problems people near you face and would <strong className="text-white">pay</strong> to fix. Pick your top 3.</p>
+        {ai.length < 5 && (
+          <p role="status" className="mb-3 rounded border border-amber-700 bg-amber-950/40 px-4 py-3 text-sm text-amber-200">
+            Only {ai.length} problem{ai.length === 1 ? '' : 's'} here. Press the button below to get 5 new ones based on your unfair advantage, then pick your top 3.
+          </p>
+        )}
+        <div className="mb-4">
+          <button type="button" className={ai.length < 5 ? ui.btnOutlineSm : ui.btnGhost} onClick={onRefresh}>
+            <RotateCcw className="mr-2 h-4 w-4" aria-hidden /> FIND 5 NEW PROBLEMS
+          </button>
+        </div>
         <div className="grid gap-3">
           {ai.map((g, i) => {
             const on = picked.includes(g.id)

@@ -21,13 +21,16 @@ import type { Portfolio } from '@/lib/fa/types'
 
 type Contact = AtsContact
 
+/** "mohan kumar" → "Mohan Kumar", "chennai" → "Chennai". Only all-lowercase text is changed, so "McDonald" or "iOS" stay as typed. */
+const capitalised = (v: string) => (v && v === v.toLowerCase() ? v.replace(/(^|[\s,.\-'])(\p{L})/gu, (_, sep: string, ch: string) => sep + ch.toUpperCase()) : v)
+
 const contactOf = (p: Portfolio, user: PublicUser): Contact => {
   const r = p.resume
   return {
-    name: r?.name || user.profile.fullName,
+    name: capitalised(r?.name || user.profile.fullName),
     email: r?.email || user.email,
     phone: r?.phone || '',
-    location: r?.location || [user.profile.city, user.profile.state].filter(Boolean).join(', '),
+    location: capitalised(r?.location || [user.profile.city, user.profile.state].filter(Boolean).join(', ')),
     links: r?.links ?? [],
   }
 }
