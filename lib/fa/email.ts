@@ -101,7 +101,7 @@ ${label('FOR MY RESUME')}<p style="margin:0 0 4px;font-weight:bold">${esc(x.resu
 <ul style="margin:0 0 16px;padding-left:20px">${x.resumeBullets.map((b) => `<li>${esc(b)}</li>`).join('')}</ul>
 <p style="margin:16px 0 0">${btn(`${siteUrl()}/future-accelerator/plan?id=${encodeURIComponent(p.id)}`, 'OPEN MY BUSINESS PLAN')}</p>
 <div style="margin-top:28px;padding:20px;border:1px solid #e5e5e5;border-radius:8px">
-  <div style="color:#9a7410;font-size:12px;letter-spacing:2px;font-weight:bold">PRACTISE YOUR INTERVIEW WITH KK</div>
+  <div style="color:#9a7410;font-size:12px;letter-spacing:2px;font-weight:bold">PRACTICE YOUR INTERVIEW WITH KK</div>
   <p style="color:#111;font-size:14px;line-height:1.6;margin:8px 0 16px">Want feedback on your plan before the interview? Book a free 30-minute call with KK.</p>
   ${btn(BOOKING_URL, 'BOOK A MEETING WITH KK', false)}
   <p style="color:#888;font-size:12px;margin:12px 0 0">Or open: ${esc(BOOKING_URL)}</p>

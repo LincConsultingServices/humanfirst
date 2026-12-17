@@ -11,11 +11,16 @@ type Loc = { city: string; state: string; country: string }
 type BackendJob = {
   id: string; verified: boolean; label: string; sourceName: string | null; sourceUrl: string | null; title: string; company: string | null
   description: string | null; whyFit: string | null; risk: Risk | null; keywords: string[]; firstStep: string | null
+  employerTypes?: string[]
 }
 type BackendIdea = {
   id: string; title: string; problem: string; solution: string; audience: string; risk: Risk; whyFit: string | null
   assumptions: string[]; evidence: { claim: string; url: string; title: string }[]
+  keywords?: string[]; firstStep?: string | null
 }
+
+/** A claim that shows money changing hands (a price, fee, spending or paid service): only these explain "why they'd pay". */
+const PAY_SIGNAL = /[$₹€£]\s?\d|\b\d[\d,.]*\s?(dollars|rupees|usd|inr)\b|\b(price[sd]?|pricing|fees?|charges?|charging|cost[s]?|pays?|paid|paying|spend[s]?|spent|spending|rates?|per (hour|month|session|class)|subscriptions?|retainers?|tuition|revenue|sales|sold|earn(s|ed)?|income)\b/i
 
 /** An AIError, so the existing route error handling shows the message with the backend's status. */
 export class BackendError extends AIError {
@@ -91,6 +96,8 @@ export async function unfairAdvantage(s: FASession, ip?: string) {
 
 function toIdea(o: BackendIdea): Idea {
   const firstAssumption = o.assumptions[0]
+  // Older backend rows have no first step: then the cheapest move is to test the biggest untested assumption.
+  const firstStep = o.firstStep || (firstAssumption ? `Talk to 5 people this week to check: ${firstAssumption}` : 'Talk to five people who have this problem this week.')
   return {
     id: shortId('bi_', o.id),
     backendId: o.id,
@@ -100,9 +107,8 @@ function toIdea(o: BackendIdea): Idea {
     solution: o.solution,
     audience: o.audience,
     risk: o.risk,
-    keywords: [],
-    // The cheapest first move is to test the idea's biggest untested assumption.
-    firstStep: firstAssumption ? `Check this first: ${firstAssumption}` : 'Talk to five people who have this problem this week.',
+    keywords: o.keywords ?? [],
+    firstStep,
     humanEdge: { trust: 0, presence: 0, judgment: 0, local: 0, relationships: 0 }, // not rated by the backend; risk comes from the backend
     whyYou: o.whyFit ?? undefined,
     origin: 'generated',
@@ -132,9 +138,15 @@ export async function marketGaps(s: FASession, loc: Loc, ip?: string): Promise<{
     why: i.whyYou ?? '',
     uLinks: [],
     advantage: '',
-    willingnessToPay: i.evidence?.[0] ? `${i.evidence[0].claim} (source: ${i.evidence[0].title || i.evidence[0].url})` : '',
+    willingnessToPay: payProof(i.evidence),
   }))
   return { gaps, ideas }
+}
+
+/** "Why they'd pay": the first source-backed claim that shows people paying; nothing when no source shows it. */
+function payProof(evidence: Idea['evidence']): string {
+  const e = evidence?.find((x) => PAY_SIGNAL.test(x.claim))
+  return e ? `${e.claim} (source: ${e.title || e.url})` : ''
 }
 
 function toJob(j: BackendJob, roleRisk: Map<string, Risk>): Job {
@@ -147,7 +159,8 @@ function toJob(j: BackendJob, roleRisk: Map<string, Risk>): Job {
     emerging: false,
     description: j.verified ? `${j.label}${j.description ? `: ${j.description}` : ''}` : j.whyFit ?? '',
     solution: j.whyFit ?? '',
-    targetCompanies: j.company ? [j.company] : [],
+    // A live listing names its company; an AI-suggested role has kinds of employers only, never invented names.
+    targetCompanies: j.company ? [j.company] : j.employerTypes ?? [],
     risk: j.risk ?? (matched && roleRisk.get(matched)) ?? 'Neutral',
     keywords: j.keywords ?? [],
     portfolioStep: j.firstStep ?? '',
@@ -159,16 +172,17 @@ function toJob(j: BackendJob, roleRisk: Map<string, Risk>): Job {
 }
 
 /**
- * Step 4: business ideas (the picked problems first, plus ideas for any problems the visitor wrote
- * themselves) and job titles: AI-suggested roles, plus live listings when a jobs source is connected.
+ * Step 4: 10 business ideas (the picked problems first, then 5 more researched for those problems,
+ * then the rest) and up to 10 job titles: AI-suggested roles, plus live listings when a jobs source is connected.
  */
 export async function opportunities(s: FASession, loc: Loc, ip?: string): Promise<{ ideas: Idea[]; jobs: Job[]; notice?: string }> {
   const kept = s.backendIdeas ?? []
   const picked = s.selectedGaps.map((id) => kept.find((i) => i.id === id)).filter(Boolean) as Idea[]
-  const own = s.gaps.filter((g) => g.id.startsWith('own_') && s.selectedGaps.includes(g.id))
-  const extra = own.length
-    ? (await discover(s, loc, ip, `Focus on these problems the person picked themselves: ${own.map((g) => `${g.problem}${g.who ? ` (who: ${g.who})` : ''}`).join('; ')}`)).opportunities.map(toIdea)
-    : []
+  // 10 ideas: the 5 from Step 3 plus 5 more, researched for the 3 problems the person picked (their own included).
+  const chosen = s.gaps.filter((g) => s.selectedGaps.includes(g.id))
+  const short = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t)
+  const notes = `Give 5 NEW ideas, each solving one of the problems the person picked: ${chosen.map((g) => `${short(g.problem, 180)}${g.who ? ` (who: ${short(g.who, 80)})` : ''}`).join('; ')}. Do not repeat these existing ideas: ${short(kept.map((i) => i.idea).join('; '), 250)}`
+  const extra = chosen.length ? (await discover(s, loc, ip, short(notes, 1000))).opportunities.map(toIdea) : []
   const rest = kept.filter((i) => !picked.includes(i))
   // The extra research can come back with an idea already on the list: keep the first of each title.
   const seen = new Set<string>()

@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Download, LocateFixed, Loader2, LogOut, MapPin, RotateCcw } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Download, LocateFixed, Loader2, Lock, LogOut, MapPin, RotateCcw } from 'lucide-react'
 import { BOOKING_URL, FIVE_U, MIN_ANSWERS, answeredCount, emptyAnswers, fromFiveU, guessLocation, toFiveU, warRoomUrl, type FiveUAnswers } from '@/lib/fa/quick'
 import { downloadMapPdf } from '@/lib/fa/pdf'
 import { ui } from '@/lib/fa/ui'
@@ -12,7 +12,8 @@ import { AuthForms, type PublicUser } from './auth-forms'
 import { Modal } from './modal'
 import { CareerMapView, FounderTable, GapsTable, HiredTable, PB, StationThreeHeader, WhatsNext, gapRows, ideasOf, jobsOf } from './opportunity-map'
 import { DemoBadge, ErrorNote } from './parts'
-import { Roadmap, type RoadItem } from './roadmap'
+import { Roadmap, RoadmapToggle, type RoadItem } from './roadmap'
+import { IdeaComposer } from './idea-composer'
 
 export const DISMISS_KEY = 'hf_fa_launcher_dismissed'
 const DRAFT_KEY = 'hf_fa_draft_v3'
@@ -100,8 +101,10 @@ export function Accelerator({ mode = 'page', onExit }: { mode?: 'page' | 'overla
       .catch(() => {})
   }, [mode])
 
+  const [dir, setDir] = useState<'forward' | 'back'>('forward')
   const go = (s: Screen) => {
     setError(null)
+    setDir(ORDER.indexOf(s) >= 0 && ORDER.indexOf(s) < ORDER.indexOf(screen) ? 'back' : 'forward')
     setScreen(s)
     top.current?.scrollTo({ top: 0 })
     if (mode === 'page') window.scrollTo({ top: 0 })
@@ -210,6 +213,18 @@ export function Accelerator({ mode = 'page', onExit }: { mode?: 'page' | 'overla
     if (sectionId) setTimeout(() => document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150)
   }
 
+  // The roadmap panel: shown or hidden with ⋯ (remembered on this device); on phones it opens over the page.
+  const [roadOpen, setRoadOpen] = useState(true)
+  const [phoneRoad, setPhoneRoad] = useState(false)
+  const closePhoneRoad = useCallback(() => setPhoneRoad(false), [])
+  useEffect(() => {
+    try { if (localStorage.getItem('hf_fa_roadmap') === '0') setRoadOpen(false) } catch { /* storage unavailable */ }
+  }, [])
+  const setRoad = (v: boolean) => {
+    setRoadOpen(v)
+    try { localStorage.setItem('hf_fa_roadmap', v ? '1' : '0') } catch { /* ignore */ }
+  }
+
   const workingOn = screen === 'working' ? working : ''
   const st = (id: Screen, done: boolean, reachable: boolean, busyLabel?: string): RoadItem['status'] =>
     screen === id || (busyLabel && workingOn.startsWith(busyLabel)) ? 'current' : done ? 'done' : reachable ? 'open' : 'locked'
@@ -230,18 +245,44 @@ export function Accelerator({ mode = 'page', onExit }: { mode?: 'page' | 'overla
     { id: 'gaps', label: 'Station 3 · Market gap', sub: 'Top 3 pain points', status: st('gaps', has.paths, has.gaps, 'Finding real problems'), onClick: () => go('gaps') },
     { id: 'paths', label: 'Station 4 · Dual-path generator', sub: '10 ideas + 10 job titles', status: st('paths', has.map, has.paths, 'Generating'), onClick: () => openSection('paths', 'fa-founder') },
     { id: 'improve', label: 'Step 5 · Improve', sub: 'Combine · Zero budget · Skeptic', status: !has.paths ? 'locked' : has.map ? 'done' : 'open', onClick: () => openSection('paths', 'fa-improve') },
-    { id: 'winners', label: 'Step 6 · Pick my winners', sub: 'Top 5 in each path', status: st('winners', has.map, has.paths, 'Building your Career'), onClick: () => go('winners') },
+    { id: 'winners', label: 'Step 6 · Pick my winners', sub: '1 idea + 1 job for the final stage', status: st('winners', has.map, has.paths, 'Building your Career'), onClick: () => go('winners') },
     { id: 'map', label: 'My Career Accelerator Map', sub: 'Final table, map and pitch', status: st('map', false, has.map), onClick: () => openSection('map', 'fa-career-map') },
     { id: 'next', label: "What's next?", sub: 'War Room · Board Room', status: has.map ? 'open' : 'locked', onClick: () => openSection('map', 'fa-whats-next') },
   ]
 
+  // BACK in the top corner: previous question inside the 5 U's and the value questions, otherwise the previous section.
+  const prevSection = (() => {
+    const i = ORDER.indexOf(screen)
+    const id = i > 0 ? ORDER[i - 1] : undefined
+    return id ? roadmap.find((x) => x.id === (ROAD_ID[id] ?? id))?.onClick : undefined
+  })()
+  const topBack: (() => void) | undefined =
+    screen === 'working' || screen === 'landing' ? undefined
+    : screen === 'fiveU' ? () => (uStep > 0 ? setUStep(uStep - 1) : go('landing'))
+    : screen === 'unlock' && qStep > 0 ? () => setQStep(qStep - 1)
+    : prevSection
+
   const s = session
   return (
     <div ref={top} className="h-full overflow-y-auto bg-black text-white">
-      <div className="mx-auto w-full max-w-7xl px-4 md:px-6 py-10 md:py-16 md:grid md:grid-cols-[250px_minmax(0,1fr)] md:gap-10">
-        <Roadmap items={roadmap} />
-        <div className={`min-w-0 ${['paths', 'winners', 'map', 'gaps'].includes(screen) ? '' : 'max-w-3xl'}`}>
-          <div className="mb-4 flex items-center justify-end gap-4">
+      <div className={`mx-auto w-full max-w-7xl px-4 md:px-6 py-6 md:py-10 ${roadOpen ? 'md:grid md:grid-cols-[250px_minmax(0,1fr)] md:gap-10' : ''}`}>
+        <Roadmap items={roadmap} open={roadOpen} onClose={() => setRoad(false)} phoneOpen={phoneRoad} onPhoneClose={closePhoneRoad} />
+        <div className={`min-w-0 ${['paths', 'winners', 'map', 'gaps'].includes(screen) ? '' : roadOpen ? 'max-w-3xl' : 'mx-auto max-w-3xl'}`}>
+          <div className="mb-6 flex items-center justify-end gap-3 md:gap-4">
+            <div className="mr-auto flex items-center gap-2">
+              <RoadmapToggle open={phoneRoad} onClick={() => setPhoneRoad(true)} className="md:hidden" />
+              {!roadOpen && <RoadmapToggle open={false} onClick={() => setRoad(true)} className="hidden md:inline-flex" />}
+              {topBack && (
+                <button
+                  type="button"
+                  onClick={topBack}
+                  aria-label="Back"
+                  className="inline-flex h-9 items-center gap-2 rounded border border-gray-600 px-3 md:px-4 text-sm font-bold tracking-wider text-white transition-colors hover:border-[#D4A017] hover:text-[#D4A017]"
+                >
+                  <ArrowLeft className="h-4 w-4" aria-hidden /> BACK
+                </button>
+              )}
+            </div>
             {user ? (
               <Link href="/future-accelerator/dashboard" className="text-sm text-gray-400 hover:text-[#D4A017]">My account · {user.profile.fullName.split(' ')[0]}</Link>
             ) : (
@@ -256,9 +297,11 @@ export function Accelerator({ mode = 'page', onExit }: { mode?: 'page' | 'overla
             </button>
           </div>
 
+          <div key={screen} className={dir === 'back' ? 'fa-enter-back' : 'fa-enter-forward'}>
           {screen === 'landing' && (
             <Landing
               aiMode={aiMode}
+              steps={roadmap}
               resume={screenFor(s)}
               onStart={() => {
                 trackEvent('agent_started', { from: mode })
@@ -269,7 +312,7 @@ export function Accelerator({ mode = 'page', onExit }: { mode?: 'page' | 'overla
             />
           )}
           {screen === 'fiveU' && (
-            <FiveUScreen draft={draft} setDraft={setDraft} step={uStep} setStep={setUStep} onBack={() => go('landing')} onDone={() => go('check')} />
+            <FiveUScreen draft={draft} setDraft={setDraft} step={uStep} setStep={setUStep} onDone={() => go('check')} />
           )}
           {screen === 'check' && (
             <CheckScreen
@@ -320,6 +363,8 @@ export function Accelerator({ mode = 'page', onExit }: { mode?: 'page' | 'overla
           {screen === 'map' && s && has.map && (
             <MapScreen s={s} user={user} aiMode={aiMode} mode={mode} setSession={setSession} onValidate={validate} onPortfolio={makePortfolio} onPlan={makePlan} onExit={onExit} />
           )}
+          {screen !== 'working' && <StepNav screen={screen} items={roadmap} />}
+          </div>
         </div>
       </div>
 
@@ -369,45 +414,172 @@ export function Accelerator({ mode = 'page', onExit }: { mode?: 'page' | 'overla
   )
 }
 
+// ---------------------------------------------------------------- back / next between sections
+
+const ORDER: Screen[] = ['landing', 'fiveU', 'check', 'unlock', 'advantage', 'gaps', 'paths', 'winners', 'map']
+const ROAD_ID: Partial<Record<Screen, string>> = { landing: 'start' }
+
+/** A BACK and a NEXT button under every section. NEXT only moves to a section that is already unlocked. */
+function StepNav({ screen, items }: { screen: Screen; items: RoadItem[] }) {
+  const i = ORDER.indexOf(screen)
+  if (i < 0) return null
+  const item = (sc: Screen | undefined) => (sc ? items.find((x) => x.id === (ROAD_ID[sc] ?? sc)) : undefined)
+  const prev = item(ORDER[i - 1])
+  const next = item(ORDER[i + 1])
+  const nextOpen = !!next && next.status !== 'locked'
+  const name = (x: RoadItem) => x.label.replace(/^(Step|Station) \d+ · /, '')
+  return (
+    <nav className="mt-12 border-t border-gray-800 pt-6" aria-label="Move between sections">
+      <div className="mb-4 flex items-center gap-1.5" aria-hidden>
+        {ORDER.map((sc, n) => (
+          <span key={sc} className={`h-1 flex-1 rounded-full transition-colors duration-500 ${n < i ? 'bg-[#D4A017]/70' : n === i ? 'bg-[#D4A017]' : 'bg-gray-800'}`} />
+        ))}
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        {prev ? (
+          <button type="button" onClick={prev.onClick} className="inline-flex items-center gap-2 rounded border border-gray-600 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:border-[#D4A017] hover:text-[#D4A017]">
+            <ArrowLeft className="h-4 w-4" aria-hidden /> <span>BACK<span className="hidden sm:inline font-normal text-gray-400"> · {name(prev)}</span></span>
+          </button>
+        ) : <span />}
+        <span className="hidden md:block text-xs text-gray-500">Section {i + 1} of {ORDER.length}</span>
+        {next ? (
+          <button
+            type="button"
+            onClick={nextOpen ? next.onClick : undefined}
+            disabled={!nextOpen}
+            title={nextOpen ? undefined : 'Finish this section to unlock the next one'}
+            className="inline-flex items-center gap-2 rounded bg-[#D4A017] px-4 py-2.5 text-sm font-bold text-black transition-all hover:opacity-90 disabled:cursor-not-allowed disabled:bg-gray-800 disabled:text-gray-500"
+          >
+            <span>NEXT<span className="hidden sm:inline font-normal"> · {name(next)}</span></span> <ArrowRight className="h-4 w-4" aria-hidden />
+          </button>
+        ) : <span />}
+      </div>
+      {next && !nextOpen && <p className="mt-2 text-right text-xs text-gray-500">Finish this section to unlock the next one.</p>}
+    </nav>
+  )
+}
+
 // ---------------------------------------------------------------- landing
 
-function Landing({ aiMode, resume, onStart, onContinue, onExit }: {
-  aiMode: 'live' | 'demo'; resume: Screen | null; onStart: () => void; onContinue: () => void; onExit?: () => void
+// The welcome screen, set out like an onboarding checklist: progress at the top,
+// the journey in three groups, and the next step open with its button.
+const LANDING_GROUPS: { title: string; ids: string[] }[] = [
+  { title: 'Discover your unfair advantage', ids: ['fiveU', 'check', 'unlock', 'advantage'] },
+  { title: 'Find your opportunities', ids: ['gaps', 'paths', 'improve', 'winners'] },
+  { title: 'Launch your future', ids: ['map', 'next'] },
+]
+const plainLabel = (label: string) => label.replace(/^(Step|Station) \d+ · /, '')
+
+function Landing({ aiMode, steps, resume, onStart, onContinue, onExit }: {
+  aiMode: 'live' | 'demo'; steps: RoadItem[]; resume: Screen | null; onStart: () => void; onContinue: () => void; onExit?: () => void
 }) {
+  const byId = new Map(steps.map((x) => [x.id, x]))
+  const all = LANDING_GROUPS.flatMap((g) => g.ids).map((id) => byId.get(id)).filter((x): x is RoadItem => !!x)
+  const doneCount = all.filter((x) => x.status === 'done').length
+  const nextId = all.find((x) => x.status !== 'done')?.id
+  const nextGroup = LANDING_GROUPS.findIndex((g) => nextId && g.ids.includes(nextId))
+  const [open, setOpen] = useState<number[]>([nextGroup < 0 ? 0 : nextGroup])
+  const toggle = (i: number) => setOpen((o) => (o.includes(i) ? o.filter((x) => x !== i) : [...o, i]))
+  const begin = (x: RoadItem) => (x.id === 'fiveU' && !resume ? onStart() : x.id === nextId && resume ? onContinue() : x.onClick?.())
+
   return (
-    <div className="py-6 md:py-12">
-      <div className="flex items-center gap-3 mb-5">
+    <div className="py-4 md:py-8">
+      <div className="flex items-center gap-3 mb-4">
         <p className={ui.eyebrow}>FUTURE ACCELERATOR</p>
         <DemoBadge mode={aiMode} />
       </div>
-      <h1 className={`${ui.h1} mb-6`}>SPOT THE PROBLEM ONLY YOU CAN SOLVE.</h1>
-      <p className="text-lg md:text-xl text-gray-300 leading-relaxed mb-10 max-w-2xl">
-        By the end you will walk out with your top 5 business ideas + your top 5 job titles that AI can&apos;t easily replace, built from YOUR life.
-      </p>
-      <div className="flex flex-wrap items-center gap-3">
-        {resume ? (
-          <>
-            <button className={ui.btn} onClick={onContinue}>CONTINUE WHERE I LEFT OFF</button>
-            <button className={ui.btnOutline} onClick={onStart}>START AGAIN</button>
-          </>
-        ) : (
-          <button className={ui.btn} onClick={onStart}>START WITH MY 5 U&apos;S</button>
-        )}
+      <h1 className="text-4xl md:text-5xl font-black leading-tight mb-2">Welcome to your Future Accelerator</h1>
+      <p className="text-base md:text-lg text-gray-400 mb-6">What&apos;s your idea? Spot the problem only you can solve. Let&apos;s get started.</p>
+      <div className="mb-6">
+        <IdeaComposer />
+        <p className="mt-2 px-1 text-xs text-gray-500">Already have an idea? Describe it and our AI advisor will chat it through with you. No idea yet? Start with your 5 U&apos;s below.</p>
       </div>
-      <div className="mt-10 grid gap-3 md:grid-cols-3">
-        {[
-          ['AI knows the internet.', 'It does not know your life.'],
-          ['The problem you survived', 'is the problem you can solve better than anyone.'],
-          ['Think first, AI second.', "Write your 5 U's, then the AI asks you questions one at a time."],
-        ].map(([t, d]) => (
-          <div key={t} className={`${ui.card} p-5`}>
-            <p className="font-bold text-white mb-1">{t}</p>
-            <p className="text-sm text-gray-400">{d}</p>
+
+      <div className="rounded-xl border border-gray-800 bg-[#111] p-5 md:p-6 mb-6">
+        <p className="font-bold text-white mb-1">What you walk out with</p>
+        <p className="text-sm text-gray-400 mb-5">Your top 5 business ideas + your top 5 job titles that AI can&apos;t easily replace, built from YOUR life.</p>
+        <div className="flex flex-wrap items-center gap-3">
+          {resume ? (
+            <>
+              <button className={ui.btn} onClick={onContinue}>CONTINUE WHERE I LEFT OFF</button>
+              <button className={ui.btnGhost} onClick={onStart}>Start again</button>
+            </>
+          ) : (
+            <button className={ui.btn} onClick={onStart}>START WITH MY 5 U&apos;S</button>
+          )}
+        </div>
+      </div>
+
+      <section className="rounded-xl border border-gray-800 bg-[#111] overflow-hidden" aria-label="Setup checklist">
+        <div className="px-5 md:px-6 pt-5 pb-4 border-b border-gray-800">
+          <div className="flex items-center justify-between gap-3 mb-3">
+            <p className="whitespace-nowrap font-bold text-white">Your checklist</p>
+            <p className="whitespace-nowrap text-xs md:text-sm text-gray-400">{doneCount} out of {all.length} steps completed</p>
           </div>
-        ))}
-      </div>
+          <div className="h-1.5 rounded-full bg-gray-800" role="progressbar" aria-valuemin={0} aria-valuemax={all.length} aria-valuenow={doneCount}>
+            <div className="h-1.5 rounded-full bg-[#D4A017] transition-all" style={{ width: `${Math.max(4, (doneCount / all.length) * 100)}%` }} />
+          </div>
+        </div>
+
+        {LANDING_GROUPS.map((g, gi) => {
+          const items = g.ids.map((id) => byId.get(id)).filter((x): x is RoadItem => !!x)
+          const isOpen = open.includes(gi)
+          const groupDone = items.every((x) => x.status === 'done')
+          return (
+            <div key={g.title} className="border-b border-gray-800 last:border-b-0">
+              <button type="button" onClick={() => toggle(gi)} aria-expanded={isOpen} className="flex w-full items-center justify-between gap-3 px-5 md:px-6 py-4 text-left hover:bg-white/[0.02]">
+                <span className={`text-lg font-black ${groupDone ? 'text-gray-400' : 'text-white'}`}>{g.title}</span>
+                <ChevronDown className={`h-5 w-5 shrink-0 text-gray-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} aria-hidden />
+              </button>
+              {isOpen && (
+                <ul className="px-5 md:px-6 pb-5 grid gap-2">
+                  {items.map((x) => {
+                    const done = x.status === 'done'
+                    const locked = x.status === 'locked'
+                    const isNext = x.id === nextId
+                    const mark = done ? (
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#D4A017] text-black"><Check className="h-3.5 w-3.5" aria-hidden /></span>
+                    ) : (
+                      <span className={`h-6 w-6 shrink-0 rounded-full border-2 border-dashed ${isNext ? 'border-[#D4A017]' : 'border-gray-700'}`} aria-hidden />
+                    )
+                    if (isNext)
+                      return (
+                        <li key={x.id} className="rounded-lg border border-gray-700 bg-black/40 p-4">
+                          <div className="flex items-start gap-3">
+                            {mark}
+                            <div className="min-w-0">
+                              <p className="font-bold text-white">{plainLabel(x.label)}</p>
+                              {x.sub && <p className="text-sm text-gray-400 mb-3">{x.sub}</p>}
+                              <button className={ui.btnSm} onClick={() => begin(x)}>{doneCount === 0 ? 'START' : 'CONTINUE'}</button>
+                            </div>
+                          </div>
+                        </li>
+                      )
+                    return (
+                      <li key={x.id}>
+                        <button
+                          type="button"
+                          disabled={locked}
+                          onClick={() => x.onClick?.()}
+                          className="flex w-full items-center gap-3 rounded-lg px-1 py-2 text-left enabled:hover:text-[#D4A017] disabled:cursor-not-allowed"
+                        >
+                          {mark}
+                          <span className={done ? 'text-gray-500 line-through' : locked ? 'text-gray-500' : 'text-gray-200'}>{plainLabel(x.label)}</span>
+                          {locked && <Lock className="ml-auto h-3.5 w-3.5 text-gray-600" aria-label="Locked" />}
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </div>
+          )
+        })}
+      </section>
+
+      <p className="mt-6 text-sm text-gray-500">AI knows the internet. It does not know your life. The problem you survived is the problem you can solve better than anyone.</p>
       {onExit && (
-        <button onClick={onExit} className="mt-10 text-sm text-gray-500 hover:text-[#D4A017]">Skip and explore the website →</button>
+        <button onClick={onExit} className="mt-6 text-sm text-gray-500 hover:text-[#D4A017]">Skip and explore the website →</button>
       )}
     </div>
   )
@@ -418,8 +590,8 @@ function Landing({ aiMode, resume, onStart, onContinue, onExit }: {
 /** "e.g. gaming, cooking for family, anime" → one example per answer box */
 const examplesOf = (example: string) => example.replace(/^e\.g\.\s*/i, '').split(',').map((x) => x.trim()).filter(Boolean)
 
-function FiveUScreen({ draft, setDraft, step, setStep, onBack, onDone }: {
-  draft: Draft; setDraft: (fn: (d: Draft) => Draft) => void; step: number; setStep: (n: number) => void; onBack: () => void; onDone: () => void
+function FiveUScreen({ draft, setDraft, step, setStep, onDone }: {
+  draft: Draft; setDraft: (fn: (d: Draft) => Draft) => void; step: number; setStep: (n: number) => void; onDone: () => void
 }) {
   const q = FIVE_U[step]
   const answers = draft.fiveU[q.key]
@@ -443,9 +615,6 @@ function FiveUScreen({ draft, setDraft, step, setStep, onBack, onDone }: {
 
   return (
     <div>
-      <button onClick={() => (step === 0 ? onBack() : setStep(step - 1))} className="mb-8 rounded p-1 text-gray-400 hover:text-[#D4A017]" aria-label="Back">
-        <ArrowLeft className="h-5 w-5" />
-      </button>
       <div className="mb-8 flex items-center gap-2" aria-hidden>
         {FIVE_U.map((x, i) => <span key={x.key} className={`h-1 flex-1 rounded ${i <= step ? 'bg-[#D4A017]' : 'bg-gray-800'}`} />)}
       </div>
@@ -461,6 +630,7 @@ function FiveUScreen({ draft, setDraft, step, setStep, onBack, onDone }: {
         <p className="text-gray-300 leading-relaxed mb-3">{q.hint}</p>
         <p className="mb-6 rounded border border-gray-800 bg-[#111] px-4 py-3 text-sm text-gray-400">
           <span className="font-bold text-[#D4A017]">Example: </span>{q.example.replace(/^e\.g\.\s*/i, '')}
+          {q.tip && <span className="mt-2 block text-gray-300"><span className="font-bold text-[#D4A017]">Tip: </span>{q.tip}</span>}
           {q.optional && <span className="mt-1 block text-xs text-gray-500">Optional. Write only what you&apos;re comfortable sharing.</span>}
         </p>
         <div className="grid gap-3">
@@ -538,9 +708,6 @@ function UnlockScreen({ s, index, setIndex, error, onDone }: { s: FASession; ind
   const next = (list = answers) => (last ? onDone(list) : setIndex(i + 1))
   return (
     <div>
-      <button onClick={() => i > 0 && setIndex(i - 1)} disabled={i === 0} className="mb-8 rounded p-1 text-gray-400 hover:text-[#D4A017] disabled:opacity-30" aria-label="Previous question">
-        <ArrowLeft className="h-5 w-5" />
-      </button>
       <div className="mb-8 flex items-center gap-2" aria-hidden>
         {s.uaQuestions.map((_, n) => <span key={n} className={`h-1 flex-1 rounded ${n <= i ? 'bg-[#D4A017]' : 'bg-gray-800'}`} />)}
       </div>
@@ -566,18 +733,7 @@ function UnlockScreen({ s, index, setIndex, error, onDone }: { s: FASession; ind
           }}
           placeholder="Your answer, in a few words"
         />
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
-          <button
-            type="button"
-            onClick={() => {
-              const list = answers.map((x, n) => (n === i ? '' : x))
-              setAnswers(list)
-              next(list)
-            }}
-            className="text-sm text-gray-500 hover:text-[#D4A017]"
-          >
-            Skip this question
-          </button>
+        <div className="mt-6 flex flex-wrap items-center justify-end gap-4">
           <button type="submit" className={ui.btn} disabled={!ok}>{last ? 'SHOW MY UNFAIR ADVANTAGE' : 'NEXT QUESTION →'}</button>
         </div>
         {error && <div className="mt-4"><ErrorNote error={error.msg} onRetry={error.retry} /></div>}
@@ -648,7 +804,12 @@ function AdvantageStep({ s, location, popup, onClose, error, onEdit, onNext }: {
       <div className="rounded-lg border-2 border-[#D4A017] p-5 md:p-6 mb-4" style={{ backgroundColor: 'rgba(212,160,23,0.08)' }}>
         <p className="text-xl md:text-2xl font-black leading-snug text-white">{ua.statement}</p>
       </div>
-      {ua.explanation && <p className="text-gray-300 mb-3">{ua.explanation}</p>}
+      {ua.explanation && (
+        <>
+          <p className={`${ui.eyebrow} mb-2`}>WHY THIS IS YOUR ADVANTAGE</p>
+          <p className="text-gray-300 mb-3">{ua.explanation}</p>
+        </>
+      )}
       <p className="text-sm font-bold text-white mb-4">✍️ Write this in your &quot;My unfair advantage&quot; box.</p>
     </>
   )
@@ -902,22 +1063,23 @@ function ImprovePanel({ s, setSession }: { s: FASession; setSession: (s: FASessi
 // ---------------------------------------------------------------- Step 6 · PICK MY WINNERS
 
 function WinnersScreen({ s, error, onDone }: { s: FASession; error: Err; onDone: (ideaIds: string[], jobIds: string[]) => void }) {
-  const [ideas, setIdeas] = useState<string[]>(() => (s.mapIdeaId ? [s.mapIdeaId, ...s.topIdeas.filter((x) => x !== s.mapIdeaId)] : s.topIdeas))
-  const [jobs, setJobs] = useState<string[]>(() => (s.mapJobId ? [s.mapJobId, ...s.topJobs.filter((x) => x !== s.mapJobId)] : s.topJobs))
-  const tog = (set: React.Dispatch<React.SetStateAction<string[]>>) => (id: string) =>
-    set((list) => (list.includes(id) ? list.filter((x) => x !== id) : list.length >= 5 ? list : [...list, id]))
+  // One idea and one job go to the final stage; tapping another row switches the pick.
+  const first = (mapped: string | undefined, top: string[]) => (mapped ? [mapped] : top.slice(0, 1))
+  const [ideas, setIdeas] = useState<string[]>(() => first(s.mapIdeaId, s.topIdeas))
+  const [jobs, setJobs] = useState<string[]>(() => first(s.mapJobId, s.topJobs))
+  const pick = (set: React.Dispatch<React.SetStateAction<string[]>>) => (id: string) => set((list) => (list[0] === id ? [] : [id]))
   return (
     <div className="grid gap-10">
       <div>
         <p className={`${ui.eyebrowSm} mb-2`}>STEP 6 · PICK MY WINNERS</p>
-        <h2 className={`${ui.h2} mb-2`}>Pick your top 5 in each path</h2>
-        <p className="text-gray-300">Pick what excites you most, not just the lowest risk. Your first pick in each path becomes your #1 on the Career Accelerator Map.</p>
+        <h2 className={`${ui.h2} mb-2`}>Pick 1 idea and 1 job for your final stage</h2>
+        <p className="text-gray-300">Choose the one business idea and the one job title that excite you most, not just the lowest risk. They go on your Career Accelerator Map.</p>
       </div>
-      <FounderTable ideas={s.ideas} title="FOUNDER PATH · PICK MY TOP 5" note={`${ideas.length} of 5 picked`} select={{ picked: ideas, toggle: tog(setIdeas), max: 5 }} />
-      <HiredTable jobs={s.jobs} title="HIRED PATH · PICK MY TOP 5" note={`${jobs.length} of 5 picked`} select={{ picked: jobs, toggle: tog(setJobs), max: 5 }} />
+      <FounderTable ideas={s.ideas} title="FOUNDER PATH · PICK MY 1 IDEA" note={ideas.length ? '1 idea picked' : 'Pick 1 idea'} select={{ picked: ideas, toggle: pick(setIdeas), max: 1 }} />
+      <HiredTable jobs={s.jobs} title="HIRED PATH · PICK MY 1 JOB" note={jobs.length ? '1 job picked' : 'Pick 1 job'} select={{ picked: jobs, toggle: pick(setJobs), max: 1 }} />
       <div className="flex flex-wrap items-center gap-4">
         <button className={ui.btn} disabled={!ideas.length || !jobs.length} onClick={() => onDone(ideas, jobs)}>SHOW MY FINAL TABLE →</button>
-        <span className="text-xs text-gray-500">Pick up to 5 in each path (at least 1).</span>
+        <span className="text-xs text-gray-500">Pick 1 idea and 1 job.</span>
       </div>
       {error && <ErrorNote error={error.msg} onRetry={error.retry} />}
     </div>

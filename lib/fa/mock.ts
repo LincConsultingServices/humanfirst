@@ -250,7 +250,7 @@ export function advisorReply(v: Validation) {
 
 export function validationReport(v: Validation, s: FASession | null): ValidationReport {
   const dims = [
-    ['fit', 'Problem–Solution Fit', 15, 10], ['demand', 'Market Demand', 15, 8], ['customer', 'Target Customer Clarity', 10, 6],
+    ['fit', 'Problem–Solution Fit', 10, 7], ['pain', 'Customer Pain Point', 10, 6], ['demand', 'Market Demand', 10, 6], ['customer', 'Target Customer Clarity', 10, 6],
     ['competition', 'Competition and Differentiation', 10, 5], ['revenue', 'Revenue Model', 10, 6], ['feasibility', 'Technical and Operational Feasibility', 10, 8],
     ['acquisition', 'Customer Acquisition', 10, 5], ['risk', 'Business and AI Risks', 10, 6], ['readiness', 'Founder Readiness and Execution', 10, 7],
   ] as const

@@ -8,10 +8,11 @@ import { Header } from '@/components/header'
 import { Footer } from '@/components/footer'
 import { api, trackEvent } from '@/components/fa/client'
 import { AuthForms, type PublicUser } from '@/components/fa/auth-forms'
+import { IDEA_DRAFT_KEY } from '@/components/fa/idea-composer'
 import { DemoBadge, ErrorNote, Spinner, TypingDots } from '@/components/fa/parts'
 import { Composer } from '@/components/fa/composer'
 import { EmailReportButton } from '@/components/fa/email-report'
-import { ReportSections, ScoreSummary, Scorecard } from '@/components/fa/report-view'
+import { FixFirst, ReportPanel, ScoreSummary, Scorecard, type ReportTab } from '@/components/fa/report-view'
 import { BOOKING_URL, WAR_ROOM_URL } from '@/lib/fa/quick'
 import { downloadValidationPdf } from '@/lib/fa/pdf'
 import { recClass, ui } from '@/lib/fa/ui'
@@ -50,6 +51,21 @@ function StartScreen({ onCreated }: { onCreated: (v: Validation, auto?: boolean)
     api<{ session: FASession; aiMode: 'live' | 'demo' }>('/api/fa/session').then((r) => {
       setSession(r.session)
       setMode(r.aiMode)
+      // From the start page's "Describe your idea…" chat box: open the advisor chat on that idea.
+      if (params.get('from') === 'chat') {
+        const raw = sessionStorage.getItem(IDEA_DRAFT_KEY)
+        sessionStorage.removeItem(IDEA_DRAFT_KEY)
+        const draft = raw ? (JSON.parse(raw) as { text?: string; url?: string }) : null
+        if (draft?.text && draft.text.length >= 10) {
+          setBusy(true)
+          api<{ validation: Validation }>('/api/fa/validator', {
+            json: { action: 'create', title: ideaTitle(draft.text), description: draft.text, url: draft.url || '' },
+          })
+            .then((x) => onCreated(x.validation))
+            .catch((e) => { setF({ title: ideaTitle(draft.text!), description: draft.text!, url: draft.url || '' }); setError((e as Error).message); setBusy(false) })
+          return
+        }
+      }
       const want = params.get('idea')
       const idea = r.session.ideas.find((i) => i.id === want)
       if (idea) pick(idea.id, r.session)
@@ -57,7 +73,7 @@ function StartScreen({ onCreated }: { onCreated: (v: Validation, auto?: boolean)
       if (idea && params.get('auto') === '1') {
         setBusy(true)
         api<{ validation: Validation }>('/api/fa/validator', {
-          json: { action: 'create', ideaId: idea.id, title: idea.idea, description: `${idea.description} Problem: ${idea.problem} Target audience: ${idea.audience}.` },
+          json: { action: 'create', ideaId: idea.id, title: idea.idea, description: ideaDescription(idea) },
         })
           .then((x) => onCreated(x.validation, true))
           .catch((e) => { setError((e as Error).message); setBusy(false) })
@@ -69,7 +85,7 @@ function StartScreen({ onCreated }: { onCreated: (v: Validation, auto?: boolean)
   function pick(id: string, s = session) {
     setIdeaId(id)
     const idea = s?.ideas.find((i) => i.id === id)
-    if (idea) setF({ title: idea.idea, description: `${idea.description} Problem: ${idea.problem} Target audience: ${idea.audience}.`, url: '' })
+    if (idea) setF({ title: idea.idea, description: ideaDescription(idea), url: '' })
     else setF({ title: '', description: '', url: '' })
   }
 
@@ -151,7 +167,7 @@ function ValidatorWorkspace({ id }: { id: string }) {
   const [error, setError] = useState<{ msg: string; retry?: () => void } | null>(null)
   const [ver, setVer] = useState<number | null>(null)
   const [editing, setEditing] = useState(false)
-  const [chatOpen, setChatOpen] = useState(false)
+  const [tab, setTab] = useState<ReportTab | 'chat'>('overview')
   const params = useSearchParams()
   const autoRan = useRef(false)
   useEffect(() => {
@@ -168,7 +184,7 @@ function ValidatorWorkspace({ id }: { id: string }) {
       .catch((e) => setError({ msg: e.message, retry: load }))
   }, [id])
   useEffect(load, [load])
-  useEffect(() => { if (chatOpen) endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }) }, [v?.messages.length, busy, chatOpen])
+  useEffect(() => { endRef.current?.parentElement?.scrollTo({ top: 1e6, behavior: 'smooth' }) }, [v?.messages.length, busy, tab])
 
   async function act(body: Record<string, unknown>, label: string) {
     const go = async () => {
@@ -180,6 +196,7 @@ function ValidatorWorkspace({ id }: { id: string }) {
         setMode(r.aiMode)
         if (body.action === 'report') {
           setVer(null)
+          setTab('overview')
           window.scrollTo({ top: 0, behavior: 'smooth' })
         }
       } catch (e) {
@@ -196,147 +213,204 @@ function ValidatorWorkspace({ id }: { id: string }) {
   const r = shownVersion?.report
   const scoring = !!busy && busy.startsWith('Research')
   const send = (content: string) => { if (content.trim()) act({ action: 'message', content: content.trim() }, 'Your advisor is thinking…') }
-  const showChat = chatOpen || (!r && !scoring)
 
-  return (
-    <div className="space-y-8 max-w-4xl">
-      <div>
-        <div className="flex flex-wrap items-center gap-3 mb-3"><p className={ui.eyebrowSm}>VALIDATE MY IDEA</p><DemoBadge mode={mode} /></div>
-        {editing ? (
-          <div className="space-y-3">
-            <input className={ui.input} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} maxLength={140} aria-label="Idea name" />
-            <textarea rows={3} className={ui.input} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} maxLength={2000} aria-label="Idea description" />
-            <div className="flex gap-3">
-              <button className={ui.btnSm} disabled={!!busy} onClick={() => { setEditing(false); act({ action: 'report', title: draft.title, description: draft.description }, 'Researching your updated idea and scoring it again… this can take a minute or two.') }}>SAVE & RE-SCORE</button>
-              <button className={ui.btnGhost} onClick={() => setEditing(false)}>Cancel</button>
-            </div>
-          </div>
-        ) : (
-          <>
-            <h1 className="text-3xl md:text-5xl font-black leading-[0.95] mb-3">{v.title}</h1>
-            <p className="text-gray-400">{v.description}</p>
-            <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-gray-400">
-              <button className="hover:text-[#D4A017] underline underline-offset-2" onClick={() => { setDraft({ title: v.title, description: v.description }); setEditing(true) }}>Edit idea</button>
-              <Link href="/future-accelerator" className="hover:text-[#D4A017] underline underline-offset-2">Back to my Opportunity Map</Link>
-            </div>
-          </>
-        )}
-      </div>
+  const pdf = () => downloadValidationPdf(v, ver).then(() => trackEvent('pdf_downloaded', { kind: 'validation' })).catch((e) => setError({ msg: (e as Error).message }))
+  const rescore = () => act({ action: 'report' }, 'Researching the market and scoring your idea… this can take a minute or two.')
 
-      {scoring && (
-        <div className={`${ui.card} p-8`} role="status" aria-live="polite">
-          <Spinner label={busy!} />
-          <p className="mt-4 text-sm text-gray-500">We&apos;re looking at demand, competitors, costs and risks. Stay on this page.</p>
-        </div>
-      )}
-      <ErrorNote error={error?.msg ?? null} onRetry={error?.retry} />
-
-      {r && shownVersion && !scoring && (
-        <>
-          <ScoreSummary r={r} />
-          <div className="flex flex-wrap gap-3">
-            <a href={warRoomLink(v)} target="_blank" rel="noopener noreferrer" className={ui.btn} onClick={() => trackEvent('war_room_clicked', { from: 'validator', score: r.total, recommendation: r.recommendation })}>TAKE IT TO THE WAR ROOM</a>
-            <button className={ui.btnOutlineSm} onClick={() => downloadValidationPdf(v, ver).then(() => trackEvent('pdf_downloaded', { kind: 'validation' })).catch((e) => setError({ msg: (e as Error).message }))}>DOWNLOAD REPORT (PDF)</button>
-            <EmailReportButton validationId={v.id} version={ver} />
-          </div>
-          {v.versions.length > 1 && (
-            <div>
-              <p className={`${ui.eyebrowSm} mb-2`}>VERSION HISTORY</p>
-              <div className="flex flex-wrap gap-2">
-                {v.versions.map((x, i) => {
-                  const prev = v.versions[i - 1]?.report.total
-                  const delta = prev != null ? x.report.total - prev : null
-                  const active = (ver ?? v.versions.at(-1)!.version) === x.version
-                  return (
-                    <button key={x.version} onClick={() => setVer(x.version)} className={active ? ui.btnSm : ui.btnGhost} title={x.title}>
-                      v{x.version}: {x.report.total} {delta != null && delta !== 0 ? `(${delta > 0 ? '+' : ''}${delta})` : ''}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          )}
-          <Scorecard r={r} />
-          <ReportSections r={r} />
-
-          <div>
-            <h2 className={`${ui.h3} mb-2`}>TEST IT IN THE REAL WORLD</h2>
-            <p className="text-gray-400 mb-4">AI can&apos;t prove customers will buy. Run these experiments, record what actually happened, then score the idea again.</p>
-            <div className="space-y-3">
-              {(v.versions.at(-1)?.report.experiments ?? []).map((e) => <ExperimentRow key={e.id} e={e} disabled={!!busy || shownVersion.version !== v.versions.at(-1)!.version} onSave={(d) => act({ action: 'experiment', experimentId: e.id, ...d }, 'Saving result…')} />)}
-            </div>
-          </div>
-        </>
-      )}
-
-      {/* Advisor: open by default only before the first score */}
-      {!scoring && (
-        <div className={ui.card}>
-          {r ? (
-            <button className="flex w-full items-center justify-between gap-3 p-5 text-left" onClick={() => setChatOpen(!chatOpen)} aria-expanded={showChat}>
-              <span>
-                <span className="block font-black text-white">Improve your idea with the HumanFirst Advisor</span>
-                <span className="block text-sm text-gray-400">Answer a few questions or ask your own, then score the idea again.</span>
-              </span>
-              <span className="text-sm text-[#D4A017]">{showChat ? 'Close' : 'Open'}</span>
-            </button>
+  const chatBody = (
+    <>
+      <div className={`space-y-4 overflow-y-auto p-5 ${r ? 'h-[min(60vh,560px)]' : 'max-h-[480px]'}`}>
+        {v.messages.slice(1).map((m, i) =>
+          m.role === 'user' ? (
+            <div key={i} className="flex justify-end"><div className="max-w-[85%] rounded-lg border border-[#D4A017]/40 px-4 py-3 text-sm text-white whitespace-pre-line" style={{ backgroundColor: 'rgba(212,160,23,0.1)' }}>{m.content}</div></div>
           ) : (
+            <div key={i} className="flex gap-3">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-[#D4A017] text-[11px] font-black text-black" aria-hidden>HF</div>
+              <div className="rounded-lg border border-gray-800 bg-black px-4 py-3 text-sm text-gray-200 leading-relaxed whitespace-pre-line">{m.content}</div>
+            </div>
+          ),
+        )}
+        {busy && !scoring && <TypingDots label={busy.replace(/…$/, '')} />}
+        <div ref={endRef} />
+      </div>
+      <div className="border-t border-gray-800 p-4 space-y-3">
+        <div className="flex flex-wrap gap-2">
+          {SUGGESTIONS.map((q) => <button key={q} disabled={!!busy} onClick={() => send(q)} className="rounded border border-gray-700 px-3 py-1.5 text-xs text-gray-300 hover:border-[#D4A017] hover:text-[#D4A017] disabled:opacity-50">{q}</button>)}
+        </div>
+        <Composer placeholder="Answer the advisor or ask a question…" disabled={!!busy} onSend={(t) => send(t)} />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex gap-4">
+            <button className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-[#D4A017] disabled:opacity-50" disabled={!!busy} onClick={() => act({ action: 'regenerate' }, 'Rewriting the last reply…')}><RefreshCw className="h-3 w-3" /> Regenerate reply</button>
+            <button className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-[#D4A017] disabled:opacity-50" disabled={!!busy} onClick={() => confirm('Clear this conversation and start again? Saved reports are kept.') && act({ action: 'restart' }, 'Restarting…')}><RotateCcw className="h-3 w-3" /> Restart chat</button>
+          </div>
+          <button className={ui.btnSm} disabled={!!busy} onClick={rescore}>{v.versions.length ? 'SCORE MY IDEA AGAIN' : 'SCORE MY IDEA'}</button>
+        </div>
+      </div>
+    </>
+  )
+
+  const editForm = (
+    <div className="space-y-3">
+      <input className={ui.input} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} maxLength={140} aria-label="Idea name" />
+      <textarea rows={3} className={ui.input} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} maxLength={2000} aria-label="Idea description" />
+      <div className="flex gap-3">
+        <button className={ui.btnSm} disabled={!!busy} onClick={() => { setEditing(false); act({ action: 'report', title: draft.title, description: draft.description }, 'Researching your updated idea and scoring it again… this can take a minute or two.') }}>SAVE & RE-SCORE</button>
+        <button className={ui.btnGhost} onClick={() => setEditing(false)}>Cancel</button>
+      </div>
+    </div>
+  )
+  const ideaLinks = (
+    <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-gray-400">
+      <button className="hover:text-[#D4A017] underline underline-offset-2" onClick={() => { setDraft({ title: v.title, description: v.description }); setEditing(true) }}>Edit idea</button>
+      <Link href="/future-accelerator" className="hover:text-[#D4A017] underline underline-offset-2">Back to my Opportunity Map</Link>
+    </div>
+  )
+
+  // Before the first score: the idea, then the advisor chat and the SCORE button.
+  if (!r || scoring) {
+    return (
+      <div className="space-y-8 max-w-4xl">
+        <div>
+          <div className="flex flex-wrap items-center gap-3 mb-3"><p className={ui.eyebrowSm}>VALIDATE MY IDEA</p><DemoBadge mode={mode} /></div>
+          {editing ? editForm : (
+            <>
+              <h1 className="text-3xl md:text-5xl font-black leading-[0.95] mb-3">{v.title}</h1>
+              <p className="text-gray-400 mb-3">{v.description}</p>
+              {ideaLinks}
+            </>
+          )}
+        </div>
+        {scoring && (
+          <div className={`${ui.card} p-8`} role="status" aria-live="polite">
+            <Spinner label={busy!} />
+            <p className="mt-4 text-sm text-gray-500">We&apos;re looking at demand, competitors, costs and risks. Stay on this page.</p>
+          </div>
+        )}
+        <ErrorNote error={error?.msg ?? null} onRetry={error?.retry} />
+        {!scoring && (
+          <div className={ui.card}>
             <div className="p-5 border-b border-gray-800">
               <p className="font-black text-white">HumanFirst Business Advisor</p>
               <p className="text-sm text-gray-400">Answer a few questions for a sharper result, then score your idea.</p>
             </div>
-          )}
-          {showChat && (
-            <div className="border-t border-gray-800">
-              <div className="space-y-4 overflow-y-auto p-5 max-h-[480px]">
-                {v.messages.slice(1).map((m, i) =>
-                  m.role === 'user' ? (
-                    <div key={i} className="flex justify-end"><div className="max-w-[85%] rounded-lg border border-[#D4A017]/40 px-4 py-3 text-sm text-white whitespace-pre-line" style={{ backgroundColor: 'rgba(212,160,23,0.1)' }}>{m.content}</div></div>
-                  ) : (
-                    <div key={i} className="flex gap-3">
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-[#D4A017] text-[11px] font-black text-black" aria-hidden>HF</div>
-                      <div className="rounded-lg border border-gray-800 bg-black px-4 py-3 text-sm text-gray-200 leading-relaxed whitespace-pre-line">{m.content}</div>
-                    </div>
-                  ),
-                )}
-                {busy && !scoring && <TypingDots label={busy.replace(/…$/, '')} />}
-                <div ref={endRef} />
-              </div>
-              <div className="border-t border-gray-800 p-4 space-y-3">
-                <div className="flex flex-wrap gap-2">
-                  {SUGGESTIONS.map((q) => <button key={q} disabled={!!busy} onClick={() => send(q)} className="rounded border border-gray-700 px-3 py-1.5 text-xs text-gray-300 hover:border-[#D4A017] hover:text-[#D4A017] disabled:opacity-50">{q}</button>)}
-                </div>
-                <Composer placeholder="Answer the advisor or ask a question…" disabled={!!busy} onSend={(t) => send(t)} />
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex gap-4">
-                    <button className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-[#D4A017] disabled:opacity-50" disabled={!!busy} onClick={() => act({ action: 'regenerate' }, 'Rewriting the last reply…')}><RefreshCw className="h-3 w-3" /> Regenerate reply</button>
-                    <button className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-[#D4A017] disabled:opacity-50" disabled={!!busy} onClick={() => confirm('Clear this conversation and start again? Saved reports are kept.') && act({ action: 'restart' }, 'Restarting…')}><RotateCcw className="h-3 w-3" /> Restart chat</button>
-                  </div>
-                  <button className={ui.btnSm} disabled={!!busy} onClick={() => act({ action: 'report' }, 'Researching the market and scoring your idea… this can take a minute or two.')}>
-                    {v.versions.length ? 'SCORE MY IDEA AGAIN' : 'SCORE MY IDEA'}
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+            {chatBody}
+          </div>
+        )}
+      </div>
+    )
+  }
 
-      {r && !scoring && (
-        <div className="rounded-lg border border-[#D4A017] bg-[#111] p-8 md:p-12">
-          <p className={`${ui.eyebrow} mb-4`}>PHASE II — FOUNDER NEXT</p>
-          <h2 className="text-3xl md:text-5xl font-black leading-[0.95] mb-5">YOUR IDEA HAS BEEN ANALYZED. NOW IT&apos;S TIME TO PRESSURE-TEST IT.</h2>
-          <p className="text-lg text-gray-300 mb-8 max-w-3xl">AI can help you understand the opportunity. War Room helps you challenge your assumptions, strengthen your strategy, and move towards execution — a year of entrepreneurship in one hour, and a 30-day plan toward your first customer.</p>
-          <div className="flex flex-wrap gap-3">
-            <a href={warRoomLink(v)} target="_blank" rel="noopener noreferrer" className={ui.btn} onClick={() => trackEvent('war_room_clicked', { from: 'validator_bottom', score: r.total, recommendation: r.recommendation })}>TAKE YOUR IDEA TO WAR ROOM</a>
-            <a href={BOOKING_URL} target="_blank" rel="noopener noreferrer" className={ui.btnOutline} onClick={() => trackEvent('booking_clicked', { from: 'validator' })}>BOOK A CALL WITH KK</a>
-            <Link href="/future-accelerator" className={ui.btnOutline}>BACK TO MY OPPORTUNITY MAP</Link>
+  // After scoring: a pinned summary strip with the score and actions, then one tab at a time.
+  const latest = v.versions.at(-1)!
+  return (
+    <div className="max-w-5xl">
+      <div className="sticky top-[72px] md:top-[84px] z-30 -mx-4 px-4 md:mx-0 md:px-0 bg-black/95 backdrop-blur border-b border-gray-800 pt-3">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pb-3">
+          <div className="min-w-0 basis-full lg:basis-0 lg:flex-1">
+            <p className={`${ui.eyebrowSm} mb-0.5 whitespace-nowrap`}>VALIDATE MY IDEA{shownVersion!.version !== latest.version ? ` · VERSION ${shownVersion!.version}` : ''}</p>
+            <p className="truncate font-black text-white md:text-lg" title={v.title}>{v.title}</p>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="text-2xl md:text-3xl font-black text-white">{r.total}<span className="text-sm text-gray-500">/100</span></span>
+            <span className={`rounded px-2.5 py-1 text-xs md:text-sm font-black ${recClass(r.recommendation)}`}>{r.recommendation}</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button className={ui.btnGhost} onClick={pdf}>PDF</button>
+            <EmailReportButton validationId={v.id} version={ver} />
+            <a href={warRoomLink(v)} target="_blank" rel="noopener noreferrer" className={ui.btnSm} onClick={() => trackEvent('war_room_clicked', { from: 'validator', score: r.total, recommendation: r.recommendation })}>WAR ROOM</a>
           </div>
         </div>
-      )}
+        <nav className="-mb-px flex gap-1 overflow-x-auto [scrollbar-width:none]" aria-label="Report sections" role="tablist">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              role="tab"
+              aria-selected={tab === t.id}
+              onClick={() => { setTab(t.id); window.scrollTo({ top: 0, behavior: 'smooth' }) }}
+              className={`shrink-0 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-bold transition-colors ${tab === t.id ? 'border-[#D4A017] text-[#D4A017]' : 'border-transparent text-gray-400 hover:text-white'}`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </nav>
+      </div>
+
+      <div className="pt-6 space-y-4" role="tabpanel">
+        <ErrorNote error={error?.msg ?? null} onRetry={error?.retry} />
+        {tab === 'overview' && (
+          <>
+            <ScoreSummary r={r} />
+            <FixFirst r={r} />
+            <ReportPanel r={r} tab="summary" />
+            <div className={`${ui.card} p-5 md:p-6 space-y-4`}>
+              <p className={ui.eyebrowSm}>YOUR IDEA</p>
+              {editing ? editForm : <><p className="text-sm text-gray-300">{v.description}</p>{ideaLinks}</>}
+              {v.versions.length > 1 && (
+                <div>
+                  <p className="text-xs text-gray-500 mb-2">Version history</p>
+                  <div className="flex flex-wrap gap-2">
+                    {v.versions.map((x, i) => {
+                      const prev = v.versions[i - 1]?.report.total
+                      const delta = prev != null ? x.report.total - prev : null
+                      const active = (ver ?? latest.version) === x.version
+                      return (
+                        <button key={x.version} onClick={() => setVer(x.version)} className={active ? ui.btnSm : ui.btnGhost} title={x.title}>
+                          v{x.version}: {x.report.total} {delta != null && delta !== 0 ? `(${delta > 0 ? '+' : ''}${delta})` : ''}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="rounded-lg border border-[#D4A017] bg-[#111] p-6 md:p-8">
+              <p className={`${ui.eyebrowSm} mb-2`}>PHASE II — FOUNDER NEXT</p>
+              <h2 className="text-2xl md:text-3xl font-black mb-3">YOUR IDEA HAS BEEN ANALYZED. NOW PRESSURE-TEST IT.</h2>
+              <p className="text-gray-300 mb-5">War Room helps you challenge your assumptions, strengthen your strategy and move towards execution: a year of entrepreneurship in one hour, and a 30-day plan toward your first customer.</p>
+              <div className="flex flex-wrap gap-3">
+                <a href={warRoomLink(v)} target="_blank" rel="noopener noreferrer" className={ui.btn} onClick={() => trackEvent('war_room_clicked', { from: 'validator_bottom', score: r.total, recommendation: r.recommendation })}>TAKE YOUR IDEA TO WAR ROOM</a>
+                <a href={BOOKING_URL} target="_blank" rel="noopener noreferrer" className={ui.btnOutline} onClick={() => trackEvent('booking_clicked', { from: 'validator' })}>BOOK A CALL WITH KK</a>
+              </div>
+            </div>
+          </>
+        )}
+        {tab === 'scorecard' && <Scorecard r={r} columns />}
+        {(tab === 'market' || tab === 'money' || tab === 'risks') && <ReportPanel r={r} tab={tab} />}
+        {tab === 'action' && (
+          <>
+            <ReportPanel r={r} tab="action" />
+            <div className={`${ui.card} p-5 md:p-6`}>
+              <h3 className={`${ui.eyebrowSm} mb-1`}>TEST IT IN THE REAL WORLD</h3>
+              <p className="text-sm text-gray-400 mb-4">AI can&apos;t prove customers will buy. Run these experiments, record what actually happened, then score the idea again.</p>
+              <div className="space-y-3">
+                {(latest.report.experiments ?? []).map((e) => <ExperimentRow key={e.id} e={e} disabled={!!busy || shownVersion!.version !== latest.version} onSave={(d) => act({ action: 'experiment', experimentId: e.id, ...d }, 'Saving result…')} />)}
+              </div>
+            </div>
+          </>
+        )}
+        {tab === 'chat' && (
+          <div className={ui.card}>
+            <div className="p-5 border-b border-gray-800">
+              <p className="font-black text-white">Improve your idea with the HumanFirst Advisor</p>
+              <p className="text-sm text-gray-400">Answer a few questions or ask your own, then score the idea again.</p>
+            </div>
+            {chatBody}
+          </div>
+        )}
+      </div>
     </div>
   )
 }
+
+const TABS: { id: ReportTab | 'chat'; label: string }[] = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'scorecard', label: 'Scorecard' },
+  { id: 'market', label: 'Market' },
+  { id: 'money', label: 'Money' },
+  { id: 'risks', label: 'Risks' },
+  { id: 'action', label: 'Action plan' },
+  { id: 'chat', label: 'Advisor chat' },
+]
 
 function ExperimentRow({ e, onSave, disabled }: { e: NonNullable<Validation['versions'][number]['report']['experiments']>[number]; onSave: (d: { actualResult: string; meaning?: string; nextAction?: string }) => void; disabled: boolean }) {
   const [d, setD] = useState({ actualResult: e.actualResult ?? '', meaning: e.meaning ?? '', nextAction: e.nextAction ?? '' })
@@ -385,6 +459,28 @@ function ValidatorRouter() {
     )
   }
   return id ? <ValidatorWorkspace id={id} /> : <StartScreen onCreated={(v, auto) => router.push(`/future-accelerator/validator?id=${v.id}${auto ? '&auto=1' : ''}`)} />
+}
+
+/** A short name for an idea typed in the chat box: its first sentence, at most 10 words. */
+function ideaTitle(text: string) {
+  const first = text.trim().split(/(?<=[.!?])\s/)[0].replace(/[.!?]+$/, '')
+  const words = first.split(/\s+/)
+  const t = words.slice(0, 10).join(' ') + (words.length > 10 ? '…' : '')
+  return (t.length >= 3 ? t : 'My idea').slice(0, 140)
+}
+
+/** The idea in a few sentences for the validator: each part once (backend ideas use the problem as their description). */
+function ideaDescription(idea: { description: string; problem?: string; solution?: string; audience?: string }) {
+  const clean = (t?: string) => (t ?? '').trim().replace(/[.\s]+$/, '')
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+  const desc = clean(idea.description)
+  const parts = [desc]
+  const problem = clean(idea.problem)
+  if (problem && !same(problem, desc)) parts.push(`Problem: ${problem}`)
+  const solution = clean(idea.solution)
+  if (solution && !same(solution, desc)) parts.push(`Solution: ${solution}`)
+  if (clean(idea.audience)) parts.push(`Target audience: ${clean(idea.audience)}`)
+  return parts.filter(Boolean).join('. ') + '.'
 }
 
 export default function ValidatorPage() {

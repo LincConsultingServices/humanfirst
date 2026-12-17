@@ -266,3 +266,23 @@
     @apply block;
   }
 }
+
+/* Future Accelerator: moving between sections. Forward slides in from the right, back from the left. */
+@keyframes faEnterForward {
+  from { opacity: 0; transform: translateX(28px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes faEnterBack {
+  from { opacity: 0; transform: translateX(-28px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes faStepPulse {
+  0% { box-shadow: 0 0 0 0 rgba(212, 160, 23, 0.55); }
+  100% { box-shadow: 0 0 0 10px rgba(212, 160, 23, 0); }
+}
+.fa-enter-forward { animation: faEnterForward 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.fa-enter-back { animation: faEnterBack 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.fa-step-pulse { animation: faStepPulse 1.2s ease-out 1; }
+@media (prefers-reduced-motion: reduce) {
+  .fa-enter-forward, .fa-enter-back, .fa-step-pulse { animation: none; }
+}
