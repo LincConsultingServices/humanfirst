@@ -67,7 +67,7 @@ export async function unlockQuestions(q: QuickProfile): Promise<string[]> {
 }
 
 const AdvantageSchema = z.object({
-  statement: z.string().describe('one first-person sentence that starts with "My unfair advantage is", max 40 words: connects a real experience of theirs to a real skill and names the specific problem they understand or can solve'),
+  statement: z.string().describe('one simple first-person sentence that starts with "My unfair advantage is", 20-45 words: links a real skill they named to a real experience from U Survived or U Walked, then "because" and why their journey is different; nothing they did not write'),
   explanation: z.string().describe('WHY THIS IS YOUR ADVANTAGE: 2-3 short sentences, addressed as "you", showing how their 5 U\'s reveal this hidden advantage with specific evidence from their actual answers; no jobs, careers or business ideas'),
   strengths: z.array(z.string()).describe('3 short strengths, 1-3 words each'),
 })
@@ -80,12 +80,18 @@ export async function unfairAdvantage(s: FASession): Promise<z.infer<typeof Adva
     fast: true,
     prompt: `${journeyText(s)}
 
-Act as an expert career counselor who helps students discover the hidden value already present in their own lives. Your ONLY job in this step is to name their genuine unfair advantage: no business ideas, job titles, career advice, action plans or motivational quotes.
-Analyse their U Love (what motivates them), U Help (how they create value for others), U Learned (skills and knowledge), U Survived (struggles they overcame) and U Walked (their journey and environment), plus their 5 answers. Look beyond the obvious: find their natural strengths, the combination that makes them different, the evidence in their own words, and what their struggles taught them that others may not have learned. Ordinary experiences can reveal real value.
-Write ONE highly personalized sentence that starts with "My unfair advantage is...": their unique mix of strengths and experiences and the value it lets them bring to specific people. Simple, natural first-person English they could say confidently in an HR interview; do not just repeat their answers.
-NEVER: generic praise, invented skills, achievements or traits, exaggerated claims.
-BAD (too generic, never write like this): "My unfair advantage is that I am passionate, hardworking, and good at solving problems."
-Before answering, check: is every claim based on their 5 U's? Could it describe almost any student? (If yes, rewrite.) Does it name a specific combination of strengths? Does it reveal something meaningful they may not see in themselves? Only answer once it passes.`,
+Act as an honest career counselor helping a high school or college student see the real value already in their own life. Your ONLY job in this step is to name their genuine unfair advantage: no business ideas, job titles, career advice, action plans or motivational quotes.
+STRICT HONESTY RULES:
+1. Do not invent skills, experiences, achievements or activities they have not mentioned.
+2. Do not assume they have built websites or apps, organized college events, managed teams, worked with clients, freelanced or run a business unless their own words say so.
+3. Do not name any technology, tool or programming language (for example Next.js) unless it appears in their answers.
+4. Do not upgrade what they did ("helped a friend" stays helping a friend). If they wrote little, say less.
+Focus especially on U Survived and U Walked (and their 5 answers, which are about those two): they show their real-life experience and strengths. Connect a real skill from U Learned or U Love to that experience and show what makes their journey different from other students with the same skill.
+Write ONE simple sentence (20-45 words) that starts with "My unfair advantage is...", which a high school student understands on first read: what they can actually do, linked to what they lived through, then "because" and why their journey makes them different. Realistic and supported by their answers; no generic motivational wording.
+BAD (generic): "My unfair advantage is that I am passionate, hardworking, and good at solving problems."
+BAD (invented): "My unfair advantage is building Next.js websites for clients and organizing college events" (when they never said any of that).
+Then explain briefly (2-3 sentences, as "you") why this is their unfair advantage, pointing to the answers it came from.
+Before answering, check: is every word supported by what they wrote? Did you add any tool or activity they never mentioned? Does it use U Survived or U Walked? Could it describe almost any student? If any check fails, rewrite. Only answer once it passes.`,
   })
   const statement = /^my unfair advantage is/i.test(out.statement.trim()) ? out.statement.trim() : `My unfair advantage is ${out.statement.trim()}`
   return { statement, explanation: out.explanation, strengths: out.strengths.slice(0, 3) }
