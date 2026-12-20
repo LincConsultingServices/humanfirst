@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Download, LocateFixed, Loader2, Lock, LogOut, MapPin, RotateCcw } from 'lucide-react'
+import { HFLoader } from '@/components/hf-loader'
 import { BOOKING_URL, FIVE_U, MIN_ANSWERS, answeredCount, emptyAnswers, fromFiveU, guessLocation, toFiveU, warRoomUrl, type FiveUAnswers } from '@/lib/fa/quick'
 import { downloadMapPdf } from '@/lib/fa/pdf'
 import { ui } from '@/lib/fa/ui'
@@ -746,11 +747,7 @@ function UnlockScreen({ s, index, setIndex, error, onDone }: { s: FASession; ind
 
 function Working({ label }: { label: string }) {
   return (
-    <div className="py-16" role="status" aria-live="polite">
-      <Loader2 className="mb-6 h-8 w-8 animate-spin text-[#D4A017]" aria-hidden />
-      <h2 className={`${ui.h2} mb-3`}>{label}…</h2>
-      <p className="text-sm text-gray-500">Usually under a minute. Your answers are saved.</p>
-    </div>
+    <HFLoader context="fiveU" label={label} size="lg" />
   )
 }
 

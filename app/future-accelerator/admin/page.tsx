@@ -53,7 +53,7 @@ export default function AdminPage() {
               <label className={ui.label} htmlFor="adm">ADMIN TOKEN</label>
               <input id="adm" type="password" className={ui.input} value={token} onChange={(e) => setToken(e.target.value)} />
               <ErrorNote error={error} />
-              {busy ? <Spinner label="Loading…" /> : <button className={ui.btn} disabled={!token}>OPEN DASHBOARD</button>}
+              {busy ? <Spinner label="Loading…" compact /> : <button className={ui.btn} disabled={!token}>OPEN DASHBOARD</button>}
             </form>
           )}
           {data && (

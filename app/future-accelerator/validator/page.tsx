@@ -282,7 +282,7 @@ function ValidatorWorkspace({ id }: { id: string }) {
         </div>
         {scoring && (
           <div className={`${ui.card} p-8`} role="status" aria-live="polite">
-            <Spinner label={busy!} />
+            <Spinner label={busy!} context="validator" />
             <p className="mt-4 text-sm text-gray-500">We&apos;re looking at demand, competitors, costs and risks. Stay on this page.</p>
           </div>
         )}
