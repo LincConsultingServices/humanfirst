@@ -67,8 +67,8 @@ export async function unlockQuestions(q: QuickProfile): Promise<string[]> {
 }
 
 const AdvantageSchema = z.object({
-  statement: z.string().describe('one first-person sentence that starts with "My unfair advantage is", max 40 words: connects a real experience of theirs to a real skill and names the specific problem they understand or can solve'),
-  explanation: z.string().describe('two short sentences, addressed as "you", explaining which of their U\'s combine and why that is rare'),
+  statement: z.string().describe('one simple first-person sentence that starts with "My unfair advantage is", 20-45 words: links a real skill they named to a real experience from U Survived or U Walked, then "because" and why their journey is different; nothing they did not write'),
+  explanation: z.string().describe('WHY THIS IS YOUR ADVANTAGE: 2-3 short sentences, addressed as "you", showing how their 5 U\'s reveal this hidden advantage with specific evidence from their actual answers; no jobs, careers or business ideas'),
   strengths: z.array(z.string()).describe('3 short strengths, 1-3 words each'),
 })
 export async function unfairAdvantage(s: FASession): Promise<z.infer<typeof AdvantageSchema>> {
@@ -80,13 +80,18 @@ export async function unfairAdvantage(s: FASession): Promise<z.infer<typeof Adva
     fast: true,
     prompt: `${journeyText(s)}
 
-After their 5th answer: analyse their U Love, U Help, U Learned, U Survived, U Walked and their 5 answers, then write ONE sentence that starts with "My unfair advantage is...".
-The sentence must:
-- say what makes THIS person different, connecting their actual experiences to their skills and knowledge;
-- name the specific problem they understand or can solve, and why their background gives them an advantage;
-- be simple, natural, first-person English they could say confidently in an HR interview; no buzzwords, no exaggerated claims.
-BAD (too generic, never write like this): "My unfair advantage is that I am passionate, hardworking, and good at solving problems."
-Before answering, check: does it reflect their actual 5 U's? Could it describe almost anyone? (If yes, rewrite.) Does it connect a real experience to a real capability? Only answer once it passes.`,
+Act as an honest career counselor helping a high school or college student see the real value already in their own life. Your ONLY job in this step is to name their genuine unfair advantage: no business ideas, job titles, career advice, action plans or motivational quotes.
+STRICT HONESTY RULES:
+1. Do not invent skills, experiences, achievements or activities they have not mentioned.
+2. Do not assume they have built websites or apps, organized college events, managed teams, worked with clients, freelanced or run a business unless their own words say so.
+3. Do not name any technology, tool or programming language (for example Next.js) unless it appears in their answers.
+4. Do not upgrade what they did ("helped a friend" stays helping a friend). If they wrote little, say less.
+Focus especially on U Survived and U Walked (and their 5 answers, which are about those two): they show their real-life experience and strengths. Connect a real skill from U Learned or U Love to that experience and show what makes their journey different from other students with the same skill.
+Write ONE simple sentence (20-45 words) that starts with "My unfair advantage is...", which a high school student understands on first read: what they can actually do, linked to what they lived through, then "because" and why their journey makes them different. Realistic and supported by their answers; no generic motivational wording.
+BAD (generic): "My unfair advantage is that I am passionate, hardworking, and good at solving problems."
+BAD (invented): "My unfair advantage is building Next.js websites for clients and organizing college events" (when they never said any of that).
+Then explain briefly (2-3 sentences, as "you") why this is their unfair advantage, pointing to the answers it came from.
+Before answering, check: is every word supported by what they wrote? Did you add any tool or activity they never mentioned? Does it use U Survived or U Walked? Could it describe almost any student? If any check fails, rewrite. Only answer once it passes.`,
   })
   const statement = /^my unfair advantage is/i.test(out.statement.trim()) ? out.statement.trim() : `My unfair advantage is ${out.statement.trim()}`
   return { statement, explanation: out.explanation, strengths: out.strengths.slice(0, 3) }
@@ -452,8 +457,9 @@ const ReportSchema = z.object({
 })
 
 export const SCORE_DIMENSIONS = [
-  { key: 'fit', label: 'Problem–Solution Fit', weight: 15 },
-  { key: 'demand', label: 'Market Demand', weight: 15 },
+  { key: 'fit', label: 'Problem–Solution Fit', weight: 10 },
+  { key: 'pain', label: 'Customer Pain Point', weight: 10 },
+  { key: 'demand', label: 'Market Demand', weight: 10 },
   { key: 'customer', label: 'Target Customer Clarity', weight: 10 },
   { key: 'competition', label: 'Competition and Differentiation', weight: 10 },
   { key: 'revenue', label: 'Revenue Model', weight: 10 },
@@ -515,7 +521,7 @@ Write the Business Idea Validation Report.
 - competitors: verified=true only if the competitor appears in the research notes.
 - marketSize: TAM/SAM/SOM only if supported by a sourced figure; otherwise write "Not enough reliable data" and explain how to estimate it.
 - Every evidence field: cite the research note or founder answer it comes from; if there is none, write "Not yet validated".
-- Scorecard: one item per dimension using these keys and weights, score 0..weight: ${SCORE_DIMENSIONS.map((d) => `${d.key}=${d.label} (${d.weight})`).join('; ')}. Be strict: missing evidence lowers the score.
+- Scorecard: one item per dimension using these keys and weights, score 0..weight: ${SCORE_DIMENSIONS.map((d) => `${d.key}=${d.label} (${d.weight})`).join('; ')}. Be strict: missing evidence lowers the score. Customer Pain Point = how painful, frequent and urgent the problem is for the customer, shown by what they already spend, lose or do to cope.
 - failureRisks: the 4-6 most serious reasons this could fail.
 - pivots: how to improve or redirect the idea if weak.
 - experiments: 4-6 practical real-world validation experiments (interviews, landing page, waitlist, manual pilot, willingness-to-pay test, pre-orders).

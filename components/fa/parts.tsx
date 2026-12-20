@@ -1,6 +1,7 @@
 'use client'
 
-import { Loader2 } from 'lucide-react'
+import { usePathname } from 'next/navigation'
+import { HFLoader, contextFromPath, type LoaderContext } from '@/components/hf-loader'
 import { riskLegend } from '@/lib/fa/quick'
 import { riskClass } from '@/lib/fa/ui'
 import type { Risk } from '@/lib/fa/types'
@@ -22,13 +23,12 @@ export function DemoBadge({ mode }: { mode?: 'live' | 'demo' }) {
   )
 }
 
-export function Spinner({ label }: { label?: string }) {
-  return (
-    <div className="flex items-center gap-3 text-sm text-gray-300" role="status" aria-live="polite">
-      <Loader2 className="h-4 w-4 animate-spin text-[#D4A017]" />
-      <span>{label ?? 'Thinking…'}</span>
-    </div>
-  )
+/** Loading state for Future Accelerator pages: the HumanFirst U loader, with phrases picked from the page. */
+export function Spinner({ label, context, compact = false }: { label?: string; context?: LoaderContext; compact?: boolean }) {
+  const path = usePathname() ?? ''
+  const ctx = context ?? contextFromPath(path)
+  const generic = !label || /^Loading…?$/.test(label)
+  return <HFLoader context={ctx} label={generic ? undefined : label} size={compact ? 'sm' : 'md'} note={compact ? null : undefined} />
 }
 
 export function ErrorNote({ error, onRetry }: { error: string | null; onRetry?: () => void }) {

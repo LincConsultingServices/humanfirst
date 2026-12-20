@@ -53,11 +53,11 @@ function PickCell({ id, select }: { id: string; select: Select }) {
         type="button"
         onClick={() => select.toggle(id)}
         aria-pressed={on}
-        aria-label={on ? `Picked #${n + 1}, click to remove` : 'Pick'}
-        disabled={!on && select.picked.length >= select.max}
+        aria-label={on ? (select.max > 1 ? `Picked #${n + 1}, click to remove` : 'Picked, click to remove') : 'Pick'}
+        disabled={select.max > 1 && !on && select.picked.length >= select.max}
         className={`mx-auto flex h-7 w-7 items-center justify-center rounded border-2 text-xs font-black disabled:opacity-30 ${on ? 'border-[#145A14] bg-[#145A14] text-white' : 'border-gray-400 text-transparent hover:border-[#145A14]'}`}
       >
-        {on ? n + 1 : '✓'}
+        {on ? (select.max > 1 ? n + 1 : '✓') : '✓'}
       </button>
     </td>
   )

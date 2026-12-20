@@ -1,6 +1,7 @@
 'use client'
 
-import { Check, ChevronDown, Lock } from 'lucide-react'
+import { useEffect } from 'react'
+import { Check, Lock, MoreVertical, X } from 'lucide-react'
 
 export type RoadStatus = 'done' | 'current' | 'open' | 'locked'
 export type RoadItem = { id: string; label: string; sub?: string; status: RoadStatus; onClick?: () => void; children?: RoadItem[] }
@@ -58,33 +59,79 @@ function List({ items }: { items: RoadItem[] }) {
   )
 }
 
-export function Roadmap({ items }: { items: RoadItem[] }) {
-  const all = items.flatMap((i) => (i.children ? [i, ...i.children] : [i]))
-  const current = all.find((i) => i.status === 'current')
+/** Same items, but every click also runs `after` (closes the phone panel). */
+const withAfter = (items: RoadItem[], after: () => void): RoadItem[] =>
+  items.map((i) => ({
+    ...i,
+    onClick: i.onClick && (() => { after(); i.onClick!() }),
+    children: i.children && withAfter(i.children, after),
+  }))
+
+/** The ⋯ button that shows or hides the roadmap. */
+export function RoadmapToggle({ open, onClick, className = '' }: { open: boolean; onClick: () => void; className?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={open ? 'Hide roadmap' : 'Show roadmap'}
+      aria-expanded={open}
+      title={open ? 'Hide roadmap' : 'Show roadmap'}
+      className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded border border-gray-700 text-gray-300 transition-colors hover:border-[#D4A017] hover:text-[#D4A017] ${className}`}
+    >
+      <MoreVertical className="h-4 w-4" aria-hidden />
+    </button>
+  )
+}
+
+// Desktop: a panel on the left with its own scroll, hidden or shown with ⋯.
+// Phone: hidden until ⋯ is tapped, then a side panel over the page.
+export function Roadmap({ items, open, onClose, phoneOpen, onPhoneClose }: {
+  items: RoadItem[]; open: boolean; onClose: () => void; phoneOpen: boolean; onPhoneClose: () => void
+}) {
   const doneCount = items.filter((i) => i.status === 'done').length
+  useEffect(() => {
+    if (!phoneOpen) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onPhoneClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [phoneOpen, onPhoneClose])
+
+  const head = (button: React.ReactNode) => (
+    <div className="flex items-start justify-between gap-2 px-4 pt-4 pb-3 border-b border-gray-800">
+      <div>
+        <p className="mb-1 text-xs tracking-[0.18em] text-[#D4A017]">YOUR ROADMAP</p>
+        <p className="text-xs text-gray-500">{doneCount} of {items.length} sections done</p>
+      </div>
+      {button}
+    </div>
+  )
   return (
     <>
-      {/* Desktop: fixed panel on the left */}
-      <aside className="hidden md:block" aria-label="Your roadmap">
-        <div className="sticky top-6 rounded-lg border border-gray-800 bg-[#111] p-4">
-          <p className="mb-1 text-xs tracking-[0.18em] text-[#D4A017]">YOUR ROADMAP</p>
-          <p className="mb-4 text-xs text-gray-500">{doneCount} of {items.length} sections done</p>
-          <List items={items} />
+      {open && (
+        <aside className="hidden md:block" aria-label="Your roadmap">
+          <div className="sticky top-6 flex max-h-[calc(100dvh-7rem)] flex-col rounded-lg border border-gray-800 bg-[#111]">
+            {head(<RoadmapToggle open onClick={onClose} />)}
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 [scrollbar-width:thin] [scrollbar-color:#374151_transparent]">
+              <List items={items} />
+            </div>
+          </div>
+        </aside>
+      )}
+      {phoneOpen && (
+        <div className="fixed inset-0 z-[70] md:hidden" role="dialog" aria-modal="true" aria-label="Your roadmap">
+          <button type="button" className="absolute inset-0 bg-black/70" aria-label="Close roadmap" onClick={onPhoneClose} />
+          <div className="absolute inset-y-0 left-0 flex w-[85%] max-w-xs flex-col border-r border-gray-800 bg-[#111] shadow-2xl">
+            {head(
+              <button type="button" onClick={onPhoneClose} aria-label="Close roadmap" className="inline-flex h-9 w-9 items-center justify-center rounded border border-gray-700 text-gray-300 hover:text-[#D4A017]">
+                <X className="h-4 w-4" />
+              </button>,
+            )}
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
+              <List items={withAfter(items, onPhoneClose)} />
+            </div>
+          </div>
         </div>
-      </aside>
-      {/* Phone: collapsed at the top */}
-      <details className="group mb-6 rounded-lg border border-gray-800 bg-[#111] md:hidden">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4">
-          <span>
-            <span className="block text-xs tracking-[0.18em] text-[#D4A017]">YOUR ROADMAP</span>
-            <span className="block text-sm text-gray-300">{current ? current.label : `${doneCount} of ${items.length} done`}</span>
-          </span>
-          <ChevronDown className="h-4 w-4 text-gray-500 transition-transform group-open:rotate-180" aria-hidden />
-        </summary>
-        <div className="border-t border-gray-800 p-3">
-          <List items={items} />
-        </div>
-      </details>
+      )}
     </>
   )
 }

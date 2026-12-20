@@ -182,7 +182,7 @@ function PlanView({ p, user, note }: { p: BusinessPlan; user: PublicUser; note: 
       <div className="mt-6 flex flex-wrap gap-3">
         <button className={ui.btn} onClick={() => downloadPlanPdf(p, user.profile.fullName).then(() => trackEvent('pdf_downloaded', { kind: 'business_plan' })).catch((e) => setMsg((e as Error).message))}>DOWNLOAD PDF</button>
         <button className={ui.btnOutline} onClick={() => { setMsg('Sending…'); api<{ to: string }>('/api/fa/plan', { json: { action: 'email', id: p.id } }).then((r) => setMsg(`Emailed to ${r.to}.`)).catch((e) => setMsg((e as Error).message)) }}>EMAIL ME THE PLAN</button>
-        <a href={BOOKING_URL} target="_blank" rel="noopener noreferrer" className={ui.btnOutline} onClick={() => trackEvent('booking_clicked', { from: 'business_plan' })}>PRACTISE WITH KK</a>
+        <a href={BOOKING_URL} target="_blank" rel="noopener noreferrer" className={ui.btnOutline} onClick={() => trackEvent('booking_clicked', { from: 'business_plan' })}>PRACTICE WITH KK</a>
         <Link href="/future-accelerator" className={ui.btnGhost}>Back to my Opportunity Map</Link>
       </div>
       <p className="mt-6 text-xs text-gray-500">Written with AI as a starting point. Check the company&apos;s real situation before your interview.</p>

@@ -9,9 +9,14 @@ export async function api<T = any>(url: string, init?: RequestInit & { json?: un
     cache: 'no-store',
   })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { status: res.status })
+  const message = typeof data.error === 'string' ? data.error : data.error?.message // backend errors are { code, message }
+  if (!res.ok) throw Object.assign(new Error(message || `Request failed (${res.status})`), { status: res.status, code: data.error?.code })
   return data as T
 }
+
+/** Human First Backend, through the same-origin proxy (/api/backend/*). Responses are { data, meta }. */
+export const backend = <T = any>(path: string, json?: unknown, init?: RequestInit) =>
+  api<{ data: T; meta: { requestId: string; reused?: boolean; nextCursor?: string | null } }>(`/api/backend/${path}`, { ...init, ...(json === undefined ? {} : { json }) })
 
 export function trackEvent(event: string, props: Record<string, string | number | boolean> = {}) {
   fetch('/api/fa/track', {

@@ -60,12 +60,12 @@ export function ScoreSummary({ r, print }: { r: ValidationReport; print?: boolea
   )
 }
 
-export function Scorecard({ r, print }: { r: ValidationReport; print?: boolean }) {
+export function Scorecard({ r, print, columns }: { r: ValidationReport; print?: boolean; columns?: boolean }) {
   const [open, setOpen] = useState<string | null>(null)
   return (
     <div className={print ? 'mb-5 break-inside-avoid' : `${ui.card} p-5 md:p-6`}>
       <div className={print ? 'text-[11px] tracking-[0.18em] text-[#9a7410] font-bold mb-3' : `${ui.eyebrowSm} mb-4`}>100-POINT SCORECARD</div>
-      <div className="space-y-3">
+      <div className={columns ? 'grid gap-x-8 gap-y-4 md:grid-cols-2' : 'space-y-3'}>
         {r.scorecard.map((d) => (
           <div key={d.key}>
             <button className="w-full text-left" onClick={() => !print && setOpen(open === d.key ? null : d.key)} aria-expanded={open === d.key}>
@@ -179,6 +179,142 @@ export function ReportSections({ r, print }: { r: ValidationReport; print?: bool
         )}
         <p className="text-xs opacity-70">Researched {new Date(r.researchedAt).toLocaleString()}.</p>
       </S>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- tabbed view (on screen)
+// The same report split into tabs, each a flat page with no accordions, so nothing needs opening.
+
+export type ReportTab = 'overview' | 'scorecard' | 'market' | 'money' | 'risks' | 'action'
+
+function Block({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className={`${ui.card} p-5 md:p-6`}>
+      <h3 className={`${ui.eyebrowSm} mb-3`}>{title.toUpperCase()}</h3>
+      <div className="text-sm text-gray-200 space-y-3 leading-relaxed">{children}</div>
+    </div>
+  )
+}
+
+/** The three lowest scores, as a share of their maximum: what to fix first. */
+export function FixFirst({ r }: { r: ValidationReport }) {
+  const weakest = [...r.scorecard].sort((a, b) => a.score / a.weight - b.score / b.weight).slice(0, 3)
+  return (
+    <Block title="Fix these first">
+      <ul className="grid gap-3 md:grid-cols-3">
+        {weakest.map((d) => (
+          <li key={d.key} className="rounded-lg border border-gray-800 bg-black/40 p-4">
+            <div className="flex items-baseline justify-between gap-2 mb-1">
+              <span className="font-bold text-white">{d.label}</span>
+              <span className="text-sm font-bold text-[#FF6B35]">{d.score}/{d.weight}</span>
+            </div>
+            <p className="text-xs text-gray-400">{d.improvement || d.missing || d.reason}</p>
+          </li>
+        ))}
+      </ul>
+    </Block>
+  )
+}
+
+export function ReportPanel({ r, tab }: { r: ValidationReport; tab: Exclude<ReportTab, 'overview' | 'scorecard' | 'action'> | 'summary' | 'action' }) {
+  if (tab === 'summary')
+    return (
+      <Block title="Idea summary & problem">
+        <p>{r.summary}</p>
+        <p><strong>Problem:</strong> {r.problem}</p>
+        <p><strong>Ideal customer:</strong> {r.idealCustomer}</p>
+        <p><strong>Value proposition:</strong> {r.valueProposition}</p>
+      </Block>
+    )
+  if (tab === 'market')
+    return (
+      <div className="space-y-4">
+        <Block title="Market demand & size">
+          <p>{r.demand}</p>
+          <div className="grid gap-3 md:grid-cols-3">
+            {(['tam', 'sam', 'som'] as const).map((k) => (
+              <div key={k} className="rounded-lg border border-gray-800 bg-black/40 p-3">
+                <p className="text-xs font-bold tracking-wider text-[#D4A017]">{k.toUpperCase()}</p>
+                <p className="text-sm">{r.marketSize[k]}</p>
+              </div>
+            ))}
+          </div>
+          <p className="text-xs text-gray-400"><strong>Assumptions:</strong> {r.marketSize.assumptions}</p>
+          <p><strong>Market gaps:</strong></p>
+          <List items={r.marketGaps} />
+        </Block>
+        <Block title={`Competitors (${r.competitors.length})`}>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead><tr className="text-xs text-gray-500"><th className="py-1 pr-3">Name</th><th className="py-1 pr-3">Type</th><th className="py-1 pr-3">Notes</th><th className="py-1">Status</th></tr></thead>
+              <tbody>
+                {r.competitors.map((c, i) => (
+                  <tr key={i} className="border-t border-gray-800 align-top">
+                    <td className="py-2 pr-3 font-bold">{c.name}</td><td className="py-2 pr-3">{c.type}</td><td className="py-2 pr-3">{c.notes}</td>
+                    <td className="py-2 text-xs">{c.verified ? 'Found in research' : 'Unverified'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Block>
+        <Block title={`Sources (${r.sources.length})`}>
+          {r.sources.length ? (
+            <ul className="space-y-1">{r.sources.map((x) => <li key={x.url}><a href={x.url} target="_blank" rel="noopener noreferrer" className={ui.link}>{x.title || x.url}</a></li>)}</ul>
+          ) : (
+            <p className="text-gray-400">No live sources were used for this version, so all market statements are unverified.</p>
+          )}
+          <p className="text-xs text-gray-500">Researched {new Date(r.researchedAt).toLocaleString()}.</p>
+        </Block>
+      </div>
+    )
+  if (tab === 'money')
+    return (
+      <div className="grid gap-4 md:grid-cols-3">
+        <Block title="Business model"><p>{r.businessModel}</p></Block>
+        <Block title="Revenue"><p>{r.revenue}</p></Block>
+        <Block title="Costs & feasibility"><p>{r.costs}</p></Block>
+      </div>
+    )
+  if (tab === 'risks')
+    return (
+      <div className="space-y-4">
+        <Block title={`Why this business could fail (${r.failureRisks.length})`}>
+          <div className="grid gap-3 md:grid-cols-2">
+            {r.failureRisks.map((f, i) => (
+              <div key={i} className="rounded-lg border border-gray-800 bg-black/40 p-4">
+                <p className="font-bold text-white">{f.risk} <span className="text-xs font-normal text-gray-500">· {f.severity}</span></p>
+                <p className="text-xs text-gray-300 mt-1"><strong>Why:</strong> {f.why}</p>
+                <p className="text-xs text-gray-300"><strong>Evidence:</strong> {f.evidence}</p>
+                <p className="text-xs text-gray-300"><strong>Reduce or test it:</strong> {f.mitigation}</p>
+              </div>
+            ))}
+          </div>
+        </Block>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Block title="How it could succeed"><List items={r.successStrategies} /></Block>
+          <Block title="Pivots if the idea is weak"><List items={r.pivots} /></Block>
+        </div>
+        <div className="grid gap-4 md:grid-cols-3">
+          <Block title="Verified facts"><List items={r.verifiedFacts} /></Block>
+          <Block title="Assumptions to test"><List items={r.assumptions} /></Block>
+          <Block title="Missing information"><List items={r.missingInfo} /></Block>
+        </div>
+      </div>
+    )
+  return (
+    <div className="space-y-4">
+      {!!r.requirements?.length && <Block title="What you need to start"><List items={r.requirements} /></Block>}
+      <Block title="Recommended MVP"><p>{r.mvp}</p></Block>
+      <div className="grid gap-4 md:grid-cols-2">
+        <Block title="7-day validation plan"><List items={r.sevenDayPlan} /></Block>
+        <Block title="30-day action plan"><List items={r.thirtyDayPlan} /></Block>
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        <Block title="Next steps"><List items={r.nextSteps} ordered /></Block>
+        <Block title="Customer interview questions"><List items={r.interviewQuestions} ordered /></Block>
+      </div>
     </div>
   )
 }

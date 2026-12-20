@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { currentSession, newId } from '@/lib/fa/auth'
 import { aiMode, fail, handle, json, rateLimited } from '@/lib/fa/http'
+import * as backend from '@/lib/fa/backend-journey'
 import { improve, marketGaps, opportunities, unfairAdvantage, unlockQuestions } from '@/lib/fa/prompts'
 import { safestFirst } from '@/lib/fa/quick'
 import { put, track } from '@/lib/fa/store'
@@ -97,14 +98,17 @@ export async function POST(req: NextRequest) {
     if (!s) return fail('Could not start your session. Please reload the page.', 500)
     if (rateLimited(s.id, 60)) return fail('Too many requests. Please wait a few minutes.', 429)
     const now = new Date().toISOString()
-    s.aiMode = aiMode()
+    // FA_AI_BACKEND=1: Steps 2-4 run on the Human First Backend; the session and screens stay the same.
+    const onBackend = backend.journeyOnBackend()
+    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+    s.aiMode = onBackend ? 'live' : aiMode()
 
     if (body.task === 'unlock') {
       const firstTime = !s.quick
       s.quick = { path: 'unsure', fiveU: body.fiveU, location: s.location ?? { city: '', state: '', country: '' } }
       s.path = 'unsure'
       resetFrom(s, 'unlock')
-      s.uaQuestions = await unlockQuestions(s.quick)
+      s.uaQuestions = onBackend ? await backend.unlockQuestions(s, ip) : await unlockQuestions(s.quick)
       s.uaAnswers = s.uaQuestions.map(() => null)
       s.stage = 'ua'
       if (firstTime) await track('five_us_completed', { sessionId: s.id })
@@ -112,7 +116,7 @@ export async function POST(req: NextRequest) {
       if (!s.quick?.fiveU || s.uaQuestions.length < 5) return fail("Please answer your 5 U's first.")
       s.uaAnswers = body.answers.map((a) => a || null)
       resetFrom(s, 'advantage')
-      const ua = await unfairAdvantage(s)
+      const ua = onBackend ? await backend.unfairAdvantage(s, ip) : await unfairAdvantage(s)
       s.unfairAdvantage = { statement: ua.statement, explanation: ua.explanation, confirmed: true }
       s.stage = 'uaConfirm'
       await track('unfair_advantage_generated', { sessionId: s.id })
@@ -121,7 +125,12 @@ export async function POST(req: NextRequest) {
       s.location = body.location
       s.quick.location = body.location
       resetFrom(s, 'gaps')
-      s.gaps = await marketGaps(s)
+      s.limitations = undefined
+      if (onBackend) {
+        const r = await backend.marketGaps(s, body.location, ip)
+        s.gaps = r.gaps
+        s.backendIdeas = r.ideas
+      } else s.gaps = await marketGaps(s)
       s.stage = 'gaps'
     } else if (body.task === 'opportunities') {
       if (!s.gaps.length) return fail('Please find your market gaps first.')
@@ -133,7 +142,8 @@ export async function POST(req: NextRequest) {
       if (picked.length !== 3) return fail('Please pick (or write) exactly 3 pain points.')
       s.selectedGaps = picked
       resetFrom(s, 'opportunities')
-      const r = await opportunities(s)
+      const r = onBackend ? await backend.opportunities(s, s.location ?? s.quick!.location, ip) : await opportunities(s)
+      s.limitations = 'notice' in r && r.notice ? [r.notice] : undefined
       if (!r.ideas.length || !r.jobs.length) return fail('No ideas came back. Please try again.', 502)
       s.ideas = r.ideas
       s.jobs = r.jobs
