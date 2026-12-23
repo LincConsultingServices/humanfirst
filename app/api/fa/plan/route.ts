@@ -4,7 +4,7 @@ import { currentSession, currentUser, newId } from '@/lib/fa/auth'
 import { emailConfigured, planEmailHtml, sendMail } from '@/lib/fa/email'
 import { aiMode, fail, handle, json, rateLimited } from '@/lib/fa/http'
 import { planPdfBytes } from '@/lib/fa/pdf'
-import { businessPlan, planOptions } from '@/lib/fa/prompts'
+import * as backend from '@/lib/fa/backend-journey'
 import { get, list, put, track } from '@/lib/fa/store'
 import type { BusinessPlan } from '@/lib/fa/types'
 
@@ -78,19 +78,20 @@ export async function POST(req: NextRequest) {
     const job = s?.jobs.find((j) => j.id === body.jobId)
     if (!s || !job) return fail('That job title was not found. Please go back to your Opportunity Map.', 404)
     if (s.userId && s.userId !== user.id) return fail('That job title was not found. Please go back to your Opportunity Map.', 404)
-    const advantage = s.unfairAdvantage?.statement ?? ''
+    backend.requireBackend()
+    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
 
     if (body.action === 'options') {
       s.planOptions ??= {}
       if (!s.planOptions[job.id]?.length) {
-        s.planOptions[job.id] = await planOptions(s.quick, advantage, job)
+        s.planOptions[job.id] = await backend.planOptions(s, job, ip)
         await put('sessions', s.id, s)
       }
       return json({ job, options: s.planOptions[job.id], aiMode: aiMode() })
     }
 
     const chosen = { problem: body.problem, solution: body.solution }
-    const plan = await businessPlan(s.quick, advantage, job, body.company, chosen)
+    const plan = await backend.businessPlan(s, job, body.company, chosen, ip)
     const p: BusinessPlan = {
       id: newId('bp_'), sessionId: s.id, userId: user.id, jobId: job.id, jobTitle: job.title, company: body.company,
       problem: body.problem, solution: body.solution, plan, createdAt: new Date().toISOString(), aiMode: aiMode(),

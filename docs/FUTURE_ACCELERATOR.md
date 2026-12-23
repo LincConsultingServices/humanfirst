@@ -52,17 +52,14 @@ The journey goal: **one click to start, a 5 U's survey of 40–50 seconds, then 
 | `/future-accelerator/map` · `/dashboard` · `/admin` | Career Accelerator Map, saved results, lead dashboard (with median survey time) |
 
 **Plain code (no AI):** chip lists and suggestions, location guess, the AI-risk badge (sum of five human-edge factors: 7+ Low, 4–6 Neutral, 0–3 High), switching the pitch to another idea, saving, PDF and email (`lib/fa/quick.ts`).
-**AI:** one fast request for the results (`quickOpportunities` in `lib/fa/prompts.ts`). Research with sources, competitors and risks happen only in the optional validator.
+**AI:** every AI step runs on the Human First Backend (separate repo `LincConsultingServices/humanfirst-backend`), called from `lib/fa/backend-journey.ts`. Research with sources, competitors and risks happen only in the optional validator.
 
 ### Backend (`app/api/fa/*`, `lib/fa/*`)
 
-- **AI** (`lib/fa/ai.ts`): Claude via `@anthropic-ai/sdk`, model `claude-opus-5-5` (override with
-  `FA_MODEL`). Structured outputs use Zod schemas, and server-side refusal fallbacks are on
-  (`fallbacks: "default"`). Market research for the validator uses the Claude web search server
-  tool, and the report lists every source URL. Prompts live only on the server (`lib/fa/prompts.ts`).
-- **Demo mode**: with no `ANTHROPIC_API_KEY`, every AI step returns clearly labelled demo output built
-  from the user's own answers, so the full journey can be tested end to end. The UI shows a
-  "Demo mode" badge.
+- **AI**: none in this repo. The website's API routes call the Human First Backend
+  (`lib/fa/backend-journey.ts`, signed with a short-lived user assertion from `lib/fa/backend.ts`).
+  The backend holds the Gemini key, the prompts, the honesty checks, quotas and the AI cost limits.
+  Without `BACKEND_URL` and `BACKEND_ASSERTION_PRIVATE_KEY`, AI steps show "The AI service is not set up".
 - **Storage** (`lib/fa/store.ts`): JSON documents on disk under `FA_DATA_DIR` (default `.data/`),
   with separate collections for sessions, users, validations and events.
   **Cloud Run's filesystem is ephemeral**, so production needs a persistent store first. The store
@@ -93,9 +90,8 @@ touched. Reading these parameters on the War Room side is a change to that separ
 
 | Variable | Required | Purpose |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | For real AI | Without it the app runs in demo mode |
-| `FA_MODEL` | No | Defaults to `claude-opus-5-5` |
-| `FA_FAST_MODEL` | No | Model for the 8-second results request. Defaults to `FA_MODEL`. Set a faster model here if live timings are too slow |
+| `BACKEND_URL` | **Yes** | Address of the Human First Backend (all AI runs there) |
+| `BACKEND_ASSERTION_PRIVATE_KEY` | **Yes** | Signs user assertions for the backend; the backend holds the public key |
 | `AUTH_SECRET` | **Yes in production** | Signs session/login cookies (any long random string) |
 | `ADMIN_TOKEN` | For lead dashboard | Password for `/future-accelerator/admin` |
 | `FA_DATA_DIR` | No | Where JSON data is written (default `.data`) |

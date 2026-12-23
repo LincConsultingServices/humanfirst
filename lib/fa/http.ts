@@ -1,6 +1,14 @@
 import { NextResponse } from 'next/server'
 import { ZodError } from 'zod'
-import { AIError, demoMode } from './ai'
+
+/** An error with a status and a message that is safe to show the visitor. */
+export class AIError extends Error {
+  status: number
+  constructor(message: string, status = 502) {
+    super(message)
+    this.status = status
+  }
+}
 
 export const json = (data: unknown, status = 200) => NextResponse.json(data, { status })
 export const fail = (message: string, status = 400) => NextResponse.json({ error: message }, { status })
@@ -12,7 +20,8 @@ export function handle(e: unknown) {
   return fail('Something went wrong. Please try again.', 500)
 }
 
-export const aiMode = () => (demoMode() ? 'demo' : 'live') as 'live' | 'demo'
+/** The AI always runs live on the Human First Backend (the website has no demo AI of its own). */
+export const aiMode = () => 'live' as 'live' | 'demo'
 
 // Very small in-memory limiter for AI calls (per key, per hour). Enough to stop
 // accidental loops; use a shared store if running multiple instances.
