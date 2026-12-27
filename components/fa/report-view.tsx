@@ -22,10 +22,10 @@ function Section({ title, children, open: initial = false, print }: { title: str
   return (
     <div className={ui.card}>
       <button className="flex w-full items-center justify-between gap-3 p-4 md:p-5 text-left" onClick={() => setOpen(!open)} aria-expanded={open}>
-        <span className="font-black text-white">{title}</span>
-        <ChevronDown className={`h-4 w-4 text-gray-500 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <span className="font-black text-fa-ink">{title}</span>
+        <ChevronDown className={`h-4 w-4 text-fa-faint transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
-      {open && <div className="border-t border-gray-800 p-4 md:p-5 text-sm text-gray-200 space-y-3 leading-relaxed">{children}</div>}
+      {open && <div className="border-t border-fa-tint2 p-4 md:p-5 text-sm text-fa-body space-y-3 leading-relaxed">{children}</div>}
     </div>
   )
 }
@@ -34,28 +34,28 @@ const List = ({ items, ordered }: { items: string[]; ordered?: boolean }) =>
   items.length ? (
     ordered ? <ol className="list-decimal pl-5 space-y-1">{items.map((t, i) => <li key={i}>{t}</li>)}</ol> : <ul className="list-disc pl-5 space-y-1">{items.map((t, i) => <li key={i}>{t}</li>)}</ul>
   ) : (
-    <p className="text-gray-500">None recorded.</p>
+    <p className="text-fa-faint">None recorded.</p>
   )
 
-const verdictClass = { GOOD: 'bg-[#D4A017] text-black', FAIR: 'border-2 border-[#D4A017] text-[#D4A017]', POOR: 'border-2 border-[#FF6B35] text-[#FF6B35]' }
+const verdictClass = { GOOD: 'bg-fa-primary text-white', FAIR: 'border-2 border-fa-primary text-fa-primary', POOR: 'border-2 border-fa-danger text-fa-danger' }
 
 export function ScoreSummary({ r, print }: { r: ValidationReport; print?: boolean }) {
   const verdict = scoreVerdict(r.total)
   return (
-    <div className={print ? 'border border-gray-300 rounded-lg p-5 mb-5' : `${ui.card} p-6 md:p-8 border-[#D4A017]`}>
+    <div className={print ? 'border border-gray-300 rounded-lg p-5 mb-5' : `${ui.card} p-6 md:p-8 border-fa-primary`}>
       <div className={`mb-5 rounded-lg px-4 py-3 ${print ? 'border-2 border-black' : verdictClass[verdict.label]}`}>
         <p className="text-2xl md:text-3xl font-black">{verdict.label === 'GOOD' ? 'Good idea' : verdict.label === 'FAIR' ? 'Fair idea' : 'Poor idea'}</p>
-        <p className={`text-sm font-medium ${print || verdict.label === 'GOOD' ? '' : 'text-gray-200'}`}>{verdict.meaning}</p>
+        <p className={`text-sm font-medium ${print || verdict.label === 'GOOD' ? '' : 'text-fa-body'}`}>{verdict.meaning}</p>
       </div>
       <div className="flex flex-wrap items-end gap-6 mb-4">
         <div>
-          <div className={print ? 'text-[11px] tracking-[0.18em] text-gray-500' : 'text-xs tracking-[0.18em] text-gray-400'}>BUSINESS IDEA SCORE</div>
-          <div className={print ? 'text-5xl font-black' : 'text-6xl font-black text-white'}>{r.total}<span className={print ? 'text-xl text-gray-500' : 'text-2xl text-gray-500'}>/100</span></div>
+          <div className={print ? 'text-[11px] tracking-[0.18em] text-gray-500' : 'text-xs tracking-[0.18em] text-fa-muted'}>BUSINESS IDEA SCORE</div>
+          <div className={print ? 'text-5xl font-black' : 'text-6xl font-black text-fa-ink'}>{r.total}<span className={print ? 'text-xl text-gray-500' : 'text-2xl text-fa-faint'}>/100</span></div>
         </div>
         <span className={`inline-block rounded px-4 py-2 text-lg font-black ${print ? 'border-2 border-black' : recClass(r.recommendation)}`}>{r.recommendation}</span>
       </div>
-      <p className={print ? 'text-sm text-gray-900 mb-3' : 'text-gray-200 mb-3'}>{r.recommendationReason}</p>
-      <p className={print ? 'text-[10px] text-gray-500' : 'text-xs text-gray-500'}>Score guide: 70–100 good · 50–69 fair · below 50 poor. {DISCLAIMER}</p>
+      <p className={print ? 'text-sm text-gray-900 mb-3' : 'text-fa-body mb-3'}>{r.recommendationReason}</p>
+      <p className={print ? 'text-[10px] text-gray-500' : 'text-xs text-fa-faint'}>Score guide: 70–100 good · 50–69 fair · below 50 poor. {DISCLAIMER}</p>
     </div>
   )
 }
@@ -70,13 +70,13 @@ export function Scorecard({ r, print, columns }: { r: ValidationReport; print?: 
           <div key={d.key}>
             <button className="w-full text-left" onClick={() => !print && setOpen(open === d.key ? null : d.key)} aria-expanded={open === d.key}>
               <div className="flex justify-between text-sm mb-1">
-                <span className={print ? 'text-gray-900' : 'text-gray-200'}>{d.label}</span>
-                <span className={print ? 'text-gray-900 font-bold' : 'text-white font-bold'}>{d.score}/{d.weight}</span>
+                <span className={print ? 'text-gray-900' : 'text-fa-body'}>{d.label}</span>
+                <span className={print ? 'text-gray-900 font-bold' : 'text-fa-ink font-bold'}>{d.score}/{d.weight}</span>
               </div>
-              <div className={`h-1.5 rounded ${print ? 'bg-gray-200' : 'bg-gray-800'}`}><div className="h-1.5 rounded bg-[#D4A017]" style={{ width: `${(d.score / d.weight) * 100}%` }} /></div>
+              <div className={`h-1.5 rounded ${print ? 'bg-gray-200' : 'bg-fa-tint2'}`}><div className={`h-1.5 rounded ${print ? 'bg-[#D4A017]' : 'bg-fa-primary'}`} style={{ width: `${(d.score / d.weight) * 100}%` }} /></div>
             </button>
             {(print || open === d.key) && (
-              <div className={`mt-2 grid gap-2 md:grid-cols-2 text-xs ${print ? 'text-gray-700' : 'text-gray-300'}`}>
+              <div className={`mt-2 grid gap-2 md:grid-cols-2 text-xs ${print ? 'text-gray-700' : 'text-fa-body'}`}>
                 <p><strong>Why:</strong> {d.reason}</p>
                 <p><strong>Evidence:</strong> {d.evidence || '—'}</p>
                 <p><strong>Missing:</strong> {d.missing || '—'}</p>
@@ -113,7 +113,7 @@ export function ReportSections({ r, print }: { r: ValidationReport; print?: bool
             <thead><tr className="text-xs opacity-70"><th className="py-1 pr-3">Name</th><th className="py-1 pr-3">Type</th><th className="py-1 pr-3">Notes</th><th className="py-1">Status</th></tr></thead>
             <tbody>
               {r.competitors.map((c, i) => (
-                <tr key={i} className="border-t border-gray-800 align-top">
+                <tr key={i} className="border-t border-fa-tint2 align-top">
                   <td className="py-2 pr-3 font-bold">{c.name}</td><td className="py-2 pr-3">{c.type}</td><td className="py-2 pr-3">{c.notes}</td>
                   <td className="py-2 text-xs">{c.verified ? 'Found in research' : 'Unverified'}</td>
                 </tr>
@@ -129,7 +129,7 @@ export function ReportSections({ r, print }: { r: ValidationReport; print?: bool
       </S>
       <S title={`Why this business could fail (${r.failureRisks.length})`}>
         {r.failureRisks.map((f, i) => (
-          <div key={i} className="border-l-2 border-[#D4A017] pl-3">
+          <div key={i} className={`border-l-2 pl-3 ${print ? 'border-[#D4A017]' : 'border-fa-primary'}`}>
             <p className="font-bold">{f.risk} <span className="text-xs font-normal opacity-70">· {f.severity} severity</span></p>
             <p><strong>Why:</strong> {f.why}</p>
             <p><strong>Evidence:</strong> {f.evidence}</p>
@@ -192,7 +192,7 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
   return (
     <div className={`${ui.card} p-5 md:p-6`}>
       <h3 className={`${ui.eyebrowSm} mb-3`}>{title.toUpperCase()}</h3>
-      <div className="text-sm text-gray-200 space-y-3 leading-relaxed">{children}</div>
+      <div className="text-sm text-fa-body space-y-3 leading-relaxed">{children}</div>
     </div>
   )
 }
@@ -204,12 +204,12 @@ export function FixFirst({ r }: { r: ValidationReport }) {
     <Block title="Fix these first">
       <ul className="grid gap-3 md:grid-cols-3">
         {weakest.map((d) => (
-          <li key={d.key} className="rounded-lg border border-gray-800 bg-black/40 p-4">
+          <li key={d.key} className="rounded-lg border border-fa-tint2 bg-fa-tint p-4">
             <div className="flex items-baseline justify-between gap-2 mb-1">
-              <span className="font-bold text-white">{d.label}</span>
-              <span className="text-sm font-bold text-[#FF6B35]">{d.score}/{d.weight}</span>
+              <span className="font-bold text-fa-ink">{d.label}</span>
+              <span className="text-sm font-bold text-fa-danger">{d.score}/{d.weight}</span>
             </div>
-            <p className="text-xs text-gray-400">{d.improvement || d.missing || d.reason}</p>
+            <p className="text-xs text-fa-muted">{d.improvement || d.missing || d.reason}</p>
           </li>
         ))}
       </ul>
@@ -234,23 +234,23 @@ export function ReportPanel({ r, tab }: { r: ValidationReport; tab: Exclude<Repo
           <p>{r.demand}</p>
           <div className="grid gap-3 md:grid-cols-3">
             {(['tam', 'sam', 'som'] as const).map((k) => (
-              <div key={k} className="rounded-lg border border-gray-800 bg-black/40 p-3">
-                <p className="text-xs font-bold tracking-wider text-[#D4A017]">{k.toUpperCase()}</p>
+              <div key={k} className="rounded-lg border border-fa-tint2 bg-fa-tint p-3">
+                <p className="text-xs font-bold tracking-wider text-fa-primary">{k.toUpperCase()}</p>
                 <p className="text-sm">{r.marketSize[k]}</p>
               </div>
             ))}
           </div>
-          <p className="text-xs text-gray-400"><strong>Assumptions:</strong> {r.marketSize.assumptions}</p>
+          <p className="text-xs text-fa-muted"><strong>Assumptions:</strong> {r.marketSize.assumptions}</p>
           <p><strong>Market gaps:</strong></p>
           <List items={r.marketGaps} />
         </Block>
         <Block title={`Competitors (${r.competitors.length})`}>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead><tr className="text-xs text-gray-500"><th className="py-1 pr-3">Name</th><th className="py-1 pr-3">Type</th><th className="py-1 pr-3">Notes</th><th className="py-1">Status</th></tr></thead>
+              <thead><tr className="text-xs text-fa-faint"><th className="py-1 pr-3">Name</th><th className="py-1 pr-3">Type</th><th className="py-1 pr-3">Notes</th><th className="py-1">Status</th></tr></thead>
               <tbody>
                 {r.competitors.map((c, i) => (
-                  <tr key={i} className="border-t border-gray-800 align-top">
+                  <tr key={i} className="border-t border-fa-tint2 align-top">
                     <td className="py-2 pr-3 font-bold">{c.name}</td><td className="py-2 pr-3">{c.type}</td><td className="py-2 pr-3">{c.notes}</td>
                     <td className="py-2 text-xs">{c.verified ? 'Found in research' : 'Unverified'}</td>
                   </tr>
@@ -263,9 +263,9 @@ export function ReportPanel({ r, tab }: { r: ValidationReport; tab: Exclude<Repo
           {r.sources.length ? (
             <ul className="space-y-1">{r.sources.map((x) => <li key={x.url}><a href={x.url} target="_blank" rel="noopener noreferrer" className={ui.link}>{x.title || x.url}</a></li>)}</ul>
           ) : (
-            <p className="text-gray-400">No live sources were used for this version, so all market statements are unverified.</p>
+            <p className="text-fa-muted">No live sources were used for this version, so all market statements are unverified.</p>
           )}
-          <p className="text-xs text-gray-500">Researched {new Date(r.researchedAt).toLocaleString()}.</p>
+          <p className="text-xs text-fa-faint">Researched {new Date(r.researchedAt).toLocaleString()}.</p>
         </Block>
       </div>
     )
@@ -283,11 +283,11 @@ export function ReportPanel({ r, tab }: { r: ValidationReport; tab: Exclude<Repo
         <Block title={`Why this business could fail (${r.failureRisks.length})`}>
           <div className="grid gap-3 md:grid-cols-2">
             {r.failureRisks.map((f, i) => (
-              <div key={i} className="rounded-lg border border-gray-800 bg-black/40 p-4">
-                <p className="font-bold text-white">{f.risk} <span className="text-xs font-normal text-gray-500">· {f.severity}</span></p>
-                <p className="text-xs text-gray-300 mt-1"><strong>Why:</strong> {f.why}</p>
-                <p className="text-xs text-gray-300"><strong>Evidence:</strong> {f.evidence}</p>
-                <p className="text-xs text-gray-300"><strong>Reduce or test it:</strong> {f.mitigation}</p>
+              <div key={i} className="rounded-lg border border-fa-tint2 bg-fa-tint p-4">
+                <p className="font-bold text-fa-ink">{f.risk} <span className="text-xs font-normal text-fa-faint">· {f.severity}</span></p>
+                <p className="text-xs text-fa-body mt-1"><strong>Why:</strong> {f.why}</p>
+                <p className="text-xs text-fa-body"><strong>Evidence:</strong> {f.evidence}</p>
+                <p className="text-xs text-fa-body"><strong>Reduce or test it:</strong> {f.mitigation}</p>
               </div>
             ))}
           </div>

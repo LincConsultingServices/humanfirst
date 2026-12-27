@@ -1,0 +1,41 @@
+# Builds the website and deploys it as a separate, private staging service. Never touches the live website.
+#   gcloud builds submit --config cloudbuild.staging.yaml --project humanfirst-backend-3e625 --substitutions=_TAG=v1
+substitutions:
+  _REGION: us-central1
+  _SERVICE: humanfirst-web-staging
+  _REPO: web
+  _TAG: latest
+  _BACKEND_URL: https://staging---human-first-backend-cuobf3crfa-uc.a.run.app
+  _BACKEND_AUDIENCE: https://human-first-backend-cuobf3crfa-uc.a.run.app   # the service's own address, without the tag
+
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ['build', '-t', '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_SERVICE}:${_TAG}', '.']
+  - name: gcr.io/cloud-builders/docker
+    args: ['push', '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_SERVICE}:${_TAG}']
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - ${_SERVICE}
+      - --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_SERVICE}:${_TAG}
+      - --region=${_REGION}
+      - --no-allow-unauthenticated
+      - --service-account=hfw-runtime@$PROJECT_ID.iam.gserviceaccount.com
+      - --port=8080
+      - --cpu=1
+      - --memory=1Gi
+      - --min-instances=0
+      - --max-instances=3
+      - --timeout=300
+      # Email is left out on purpose: staging must not send real emails.
+      - --set-secrets=BACKEND_ASSERTION_PRIVATE_KEY=hfb-assertion-private-key:latest,AUTH_SECRET=hfw-staging-auth-secret:latest
+      - --set-env-vars=BACKEND_URL=${_BACKEND_URL},BACKEND_AUDIENCE=${_BACKEND_AUDIENCE},TRUSTED_PROXY_HOPS=1
+
+serviceAccount: projects/$PROJECT_ID/serviceAccounts/hfb-build@$PROJECT_ID.iam.gserviceaccount.com
+options:
+  logging: CLOUD_LOGGING_ONLY
+
+images:
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_SERVICE}:${_TAG}

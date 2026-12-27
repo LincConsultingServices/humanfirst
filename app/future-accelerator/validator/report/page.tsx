@@ -40,14 +40,14 @@ function Content() {
 
   if (error) return <ErrorNote error={error} />
   if (!v) return <Spinner label="Loading report…" />
-  if (!version) return <p className="text-gray-300">This idea has no validation report yet. <Link className={ui.link} href={`/future-accelerator/validator?id=${v.id}`}>Go back</Link></p>
+  if (!version) return <p className="text-fa-body">This idea has no validation report yet. <Link className={ui.link} href={`/future-accelerator/validator?id=${v.id}`}>Go back</Link></p>
   const r = version.report
   const header = (print: boolean) => (
     <div className={print ? 'mb-6 border-b-4 border-[#D4A017] pb-4' : 'mb-8'}>
       <p className={print ? 'text-xs tracking-[0.2em] text-[#9a7410] font-bold' : ui.eyebrow}>HUMANFIRST — BUSINESS IDEA VALIDATION REPORT</p>
       <h1 className={print ? 'text-3xl font-black mt-1' : 'text-4xl md:text-5xl font-black leading-[0.95] mt-3'}>{version.title}</h1>
-      <p className={print ? 'text-sm text-gray-700 mt-2' : 'text-gray-400 mt-3'}>{version.description}</p>
-      <p className={print ? 'text-[10px] text-gray-500 mt-1' : 'text-xs text-gray-500 mt-2'}>Version {version.version} · {new Date(version.at).toLocaleDateString()}{v.aiMode === 'demo' ? ' · Demo mode' : ''}</p>
+      <p className={print ? 'text-sm text-gray-700 mt-2' : 'text-fa-muted mt-3'}>{version.description}</p>
+      <p className={print ? 'text-[10px] text-gray-500 mt-1' : 'text-xs text-fa-faint mt-2'}>Version {version.version} · {new Date(version.at).toLocaleDateString()}{v.aiMode === 'demo' ? ' · Demo mode' : ''}</p>
     </div>
   )
   return (
@@ -83,7 +83,7 @@ function Content() {
 
 export default function ValidationReportPage() {
   return (
-    <main className="bg-black text-white min-h-screen">
+    <main className="fa-theme bg-fa-page text-fa-ink min-h-screen">
       <PrintStyles />
       <Header />
       <section className="px-4 md:px-6 py-12 md:py-16">

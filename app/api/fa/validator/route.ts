@@ -1,11 +1,12 @@
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { currentSession, currentSid, currentUser, newId } from '@/lib/fa/auth'
-import { aiMode, fail, handle, json, rateLimited } from '@/lib/fa/http'
+import { aiMode, fail, handle, json } from '@/lib/fa/http'
 import * as backend from '@/lib/fa/backend-journey'
+import { clientIp } from '@/lib/fa/client-ip'
 import { emailConfigured, sendMail, validationEmailHtml } from '@/lib/fa/email'
 import { validationPdfBytes } from '@/lib/fa/pdf'
-import { get, list, put, track } from '@/lib/fa/store'
+import { get, list, put, track, overLimit } from '@/lib/fa/store'
 import type { Validation } from '@/lib/fa/types'
 
 export const dynamic = 'force-dynamic'
@@ -29,7 +30,11 @@ export async function GET(req: NextRequest) {
     }
     const sid = await currentSid()
     const user = await currentUser()
-    const items = await list('validations', (v) => v.sessionId === sid || (!!user && v.userId === user.id))
+    const [ofJourney, ofUser] = await Promise.all([
+      sid ? list('validations', { sessionId: sid }) : [],
+      user ? list('validations', { userId: user.id }) : [],
+    ])
+    const items = [...new Map([...ofJourney, ...ofUser].map((v) => [v.id, v])).values()]
     return json({ validations: items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), aiMode: aiMode() })
   } catch (e) {
     return handle(e)
@@ -70,10 +75,10 @@ export async function POST(req: NextRequest) {
     const body = Body.parse(await req.json())
     const session = await currentSession(true)
     if (!session) return fail('Session unavailable', 500)
-    if (body.action !== 'experiment' && rateLimited(`v:${session.id}`, 80)) return fail('Too many requests. Please wait a few minutes.', 429)
+    if (body.action !== 'experiment' && await overLimit(`v:${session.id}`, 80)) return fail('Too many requests. Please wait a few minutes.', 429)
     const user = await currentUser()
     // The advisor and the reports run on the Human First Backend.
-    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+    const ip = clientIp(req)
 
     if (body.action === 'create') {
       if (!user) return fail('Please sign in to validate your idea.', 401)

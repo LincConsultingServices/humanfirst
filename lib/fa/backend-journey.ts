@@ -1,7 +1,8 @@
 // Server-only: runs every Future Accelerator AI step on the Human First Backend
 // and maps its results onto the FASession the screens already render.
 import { AIError } from './http'
-import { backendConfigured, userAssertion } from './backend'
+import { aiAllowance } from './auth'
+import { backendConfigured, backendFetch, userAssertion } from './backend'
 import { safestFirst } from './quick'
 import type { BusinessPlan, FASession, FiveU, Idea, Job, MarketGap, PlanOption, Portfolio, Risk, Validation, ValidationReport } from './types'
 
@@ -34,21 +35,21 @@ export class BackendError extends AIError {
 
 /**
  * The backend user for this journey: the session, so the results stay reachable when the visitor
- * signs in half-way (the portfolio and validator need an account). Per-user quotas therefore count
- * per session; the backend's per-IP limits and global AI budget still apply.
+ * signs in half-way (the portfolio and validator need an account). The AI allowance is separate: it
+ * belongs to the person (see aiAllowance), so starting a new journey does not reset it.
  */
 function subject(s: Pick<FASession, 'id'>) {
   return { id: `fa_${s.id}` }
 }
 
 async function call<T>(s: Pick<FASession, 'id'>, path: string, body: unknown, clientIp?: string, method: 'POST' | 'PUT' = 'POST'): Promise<T> {
+  const allowance = await aiAllowance(s.id)
   let res: Response
   try {
-    res = await fetch(`${process.env.BACKEND_URL!.replace(/\/$/, '')}/api/v1/${path}`, {
+    res = await backendFetch(path, {
       method,
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${userAssertion(subject(s), clientIp)}` },
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${userAssertion(subject(s), clientIp, allowance)}` },
       body: JSON.stringify(body),
-      cache: 'no-store',
       // a validation report is web research plus a long write-up; the page allows 300 s
       signal: AbortSignal.timeout(path.endsWith('/report') ? 280_000 : 170_000),
     })
@@ -164,7 +165,7 @@ function toJob(j: BackendJob, roleRisk: Map<string, Risk>): Job {
     solution: j.whyFit ?? '',
     // A live listing names its company; an AI-suggested role has kinds of employers only, never invented names.
     targetCompanies: j.company ? [j.company] : j.employerTypes ?? [],
-    risk: j.risk ?? (matched && roleRisk.get(matched)) ?? 'Neutral',
+    risk: j.risk ?? (matched ? roleRisk.get(matched) : undefined) ?? 'Neutral',
     keywords: j.keywords ?? [],
     portfolioStep: j.firstStep ?? '',
     humanEdge: { trust: 0, presence: 0, judgment: 0, local: 0, relationships: 0 },
@@ -185,7 +186,15 @@ export async function opportunities(s: FASession, loc: Loc, ip?: string): Promis
   const chosen = s.gaps.filter((g) => s.selectedGaps.includes(g.id))
   const short = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t)
   const notes = `Give 5 NEW ideas, each solving one of the problems the person picked: ${chosen.map((g) => `${short(g.problem, 180)}${g.who ? ` (who: ${short(g.who, 80)})` : ''}`).join('; ')}. Do not repeat these existing ideas: ${short(kept.map((i) => i.idea).join('; '), 250)}`
-  const extra = chosen.length ? (await discover(s, loc, ip, short(notes, 1000))).opportunities.map(toIdea) : []
+  // Ideas and job titles do not depend on each other, so they are found at the same time.
+  const [found, jobsRes] = await Promise.all([
+    chosen.length ? discover(s, loc, ip, short(notes, 1000)) : null,
+    withPrereq(
+      () => call<{ verified: BackendJob[]; aiSuggested: BackendJob[]; notice: string | null }>(s, 'jobs/discover', { location: toLocation(loc) }, ip),
+      () => advantage(s, ip),
+    ),
+  ])
+  const extra = (found?.opportunities ?? []).map(toIdea)
   const rest = kept.filter((i) => !picked.includes(i))
   // The extra research can come back with an idea already on the list: keep the first of each title.
   const seen = new Set<string>()
@@ -194,10 +203,6 @@ export async function opportunities(s: FASession, loc: Loc, ip?: string): Promis
     return !seen.has(key) && !!seen.add(key)
   })
 
-  const jobsRes = await withPrereq(
-    () => call<{ verified: BackendJob[]; aiSuggested: BackendJob[]; notice: string | null }>(s, 'jobs/discover', { location: toLocation(loc) }, ip),
-    () => advantage(s, ip),
-  )
   const roleRisk = new Map(jobsRes.aiSuggested.filter((j) => j.risk).map((j) => [j.title, j.risk as Risk]))
   const jobs = [...jobsRes.verified, ...jobsRes.aiSuggested].map((j) => toJob(j, roleRisk))
   return { ideas: safestFirst(ideas), jobs: safestFirst(jobs), notice: jobsRes.notice ?? undefined }

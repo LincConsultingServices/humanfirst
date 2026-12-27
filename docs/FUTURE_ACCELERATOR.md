@@ -60,10 +60,10 @@ The journey goal: **one click to start, a 5 U's survey of 40–50 seconds, then 
   (`lib/fa/backend-journey.ts`, signed with a short-lived user assertion from `lib/fa/backend.ts`).
   The backend holds the Gemini key, the prompts, the honesty checks, quotas and the AI cost limits.
   Without `BACKEND_URL` and `BACKEND_ASSERTION_PRIVATE_KEY`, AI steps show "The AI service is not set up".
-- **Storage** (`lib/fa/store.ts`): JSON documents on disk under `FA_DATA_DIR` (default `.data/`),
-  with separate collections for sessions, users, validations and events.
-  **Cloud Run's filesystem is ephemeral**, so production needs a persistent store first. The store
-  is a small interface (`get / put / list`), so a Firestore adapter can replace it in one file.
+- **Storage** (`lib/fa/store.ts`): on Cloud Run, accounts, journeys, validations, portfolios, plans and events
+  are kept in the Human First Backend's PostgreSQL database, through its private `/api/v1/store` routes, and
+  the website's own limits are counted in its Redis. On a developer's computer they are JSON files under
+  `FA_DATA_DIR` (default `.data/`). `FA_STORE=backend` or `FA_STORE=file` overrides the choice.
 - **Sessions**: an anonymous session starts on the first visit (signed httpOnly cookie). Every
   answer is saved immediately, and refreshing resumes at the last step. On register or login, the
   anonymous session and its validations are attached to the account.
@@ -92,9 +92,12 @@ touched. Reading these parameters on the War Room side is a change to that separ
 |---|---|---|
 | `BACKEND_URL` | **Yes** | Address of the Human First Backend (all AI runs there) |
 | `BACKEND_ASSERTION_PRIVATE_KEY` | **Yes** | Signs user assertions for the backend; the backend holds the public key |
-| `AUTH_SECRET` | **Yes in production** | Signs session/login cookies (any long random string) |
+| `AUTH_SECRET` | **Yes in production** | Signs session/login cookies (any long random string). Without it the accelerator stops with an error on Cloud Run |
+| `BACKEND_AUDIENCE` | No | The backend's own Cloud Run address, when `BACKEND_URL` is a tagged one (staging) |
+| `FA_STORE` | No | `backend` or `file`. Default: `backend` on Cloud Run, `file` elsewhere |
+| `TRUSTED_PROXY_HOPS` | No | 1 on Cloud Run alone (default), 2 behind a load balancer |
 | `ADMIN_TOKEN` | For lead dashboard | Password for `/future-accelerator/admin` |
-| `FA_DATA_DIR` | No | Where JSON data is written (default `.data`) |
+| `FA_DATA_DIR` | No | Where JSON files are written when `FA_STORE` is `file` (default `.data`) |
 | `EMAIL_HOST` / `EMAIL_PORT` / `EMAIL_SECURE` / `EMAIL_USER` / `EMAIL_PASSWORD` / `EMAIL_FROM` | For email | Same variables the existing contact form uses |
 | `NEXT_PUBLIC_SITE_URL` | No | Absolute links in emails (default `https://humanfirstbykk.com`) |
 

@@ -8,7 +8,7 @@ export const metadata = {
 
 export default function FutureAcceleratorPage() {
   return (
-    <main className="flex h-[100dvh] flex-col overflow-hidden bg-black text-white">
+    <main className="flex h-[100dvh] flex-col overflow-hidden fa-theme bg-fa-page text-fa-ink">
       <Header />
       <div className="min-h-0 flex-1">
         <Accelerator mode="page" />

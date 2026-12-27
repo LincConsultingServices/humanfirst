@@ -69,7 +69,7 @@ export function AuthForms({
   return (
     <form onSubmit={submit} className={`${ui.card} p-5 md:p-8`} noValidate>
       {heading && <h3 className="text-2xl md:text-3xl font-black mb-2">{heading}</h3>}
-      {sub && <p className="text-gray-300 mb-6">{sub}</p>}
+      {sub && <p className="text-fa-body mb-6">{sub}</p>}
       <div className="flex gap-2 mb-6" role="tablist">
         {(['register', 'login'] as const).map((m) => (
           <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => { setMode(m); setError(null) }}
@@ -105,13 +105,13 @@ export function AuthForms({
           <div><label className={ui.label} htmlFor="fa-state">STATE *</label><input id="fa-state" className={ui.input} value={f.state} onChange={set('state')} autoComplete="address-level1" /></div>
           <div><label className={ui.label} htmlFor="fa-country">COUNTRY *</label><input id="fa-country" className={ui.input} value={f.country} onChange={set('country')} autoComplete="country-name" /></div>
           </>}
-          <div className="md:col-span-2 space-y-3 text-sm text-gray-300">
+          <div className="md:col-span-2 space-y-3 text-sm text-fa-body">
             <label className="flex items-start gap-3">
-              <input type="checkbox" className="mt-1 accent-[#D4A017]" checked={f.consentEmail} onChange={set('consentEmail')} />
+              <input type="checkbox" className="mt-1 accent-fa-primary" checked={f.consentEmail} onChange={set('consentEmail')} />
               <span>Email me a copy of my Opportunity Map.</span>
             </label>
             <label className="flex items-start gap-3">
-              <input type="checkbox" className="mt-1 accent-[#D4A017]" checked={f.privacy} onChange={set('privacy')} />
+              <input type="checkbox" className="mt-1 accent-fa-primary" checked={f.privacy} onChange={set('privacy')} />
               <span>I agree that HumanFirst stores my profile, my answers and my generated reports so I can access them later and so HumanFirst can follow up about its programs. I can ask for my data to be deleted at any time by emailing kk.humanfirst@gmail.com. *</span>
             </label>
           </div>

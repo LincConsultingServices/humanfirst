@@ -2,6 +2,7 @@
 import nodemailer from 'nodemailer'
 import { BOOKING_URL, scoreVerdict, warRoomUrl } from './quick'
 import type { BusinessPlan, FASession, Validation } from './types'
+import { overLimit } from './store'
 
 // Two ways to send (see docs/EMAIL_SETUP.md):
 //  A. Gmail API via Google Cloud OAuth: GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN, EMAIL_USER
@@ -131,7 +132,13 @@ ${nextStepsHtml(warRoomUrl(v.id, last.title, 'email'), last.title)}
 </div></div></body></html>`
 }
 
-export async function sendMail(to: string, subject: string, html: string, attachments: Attachment[] = []) {
+/** One address gets at most this many emails a day, so nobody can use the site to flood someone's inbox. */
+const PER_ADDRESS_A_DAY = 8
+
+export async function sendMail(to: string, subject: string, html: string, attachments: Attachment[] = [], opts: { internal?: boolean } = {}) {
+  if (!opts.internal && emailConfigured() && await overLimit(`mail:to:${to.trim().toLowerCase()}`, PER_ADDRESS_A_DAY, 86_400_000)) {
+    return { sent: false as const, reason: 'This address has already received several emails today. Please try again tomorrow.' }
+  }
   if (!emailConfigured()) return { sent: false, reason: 'Email is not configured on this server yet.' }
   await transport().sendMail({ from: process.env.EMAIL_FROM || process.env.EMAIL_USER, to, subject, html, attachments })
   return { sent: true as const }

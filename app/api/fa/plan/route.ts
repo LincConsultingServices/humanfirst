@@ -2,10 +2,11 @@ import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { currentSession, currentUser, newId } from '@/lib/fa/auth'
 import { emailConfigured, planEmailHtml, sendMail } from '@/lib/fa/email'
-import { aiMode, fail, handle, json, rateLimited } from '@/lib/fa/http'
+import { aiMode, fail, handle, json } from '@/lib/fa/http'
 import { planPdfBytes } from '@/lib/fa/pdf'
 import * as backend from '@/lib/fa/backend-journey'
-import { get, list, put, track } from '@/lib/fa/store'
+import { clientIp } from '@/lib/fa/client-ip'
+import { get, list, put, track, overLimit } from '@/lib/fa/store'
 import type { BusinessPlan } from '@/lib/fa/types'
 
 export const dynamic = 'force-dynamic'
@@ -35,7 +36,7 @@ export async function GET(req: NextRequest) {
       if (!p || p.userId !== user.id) return fail('Business plan not found.', 404)
       return json({ plan: p })
     }
-    const plans = (await list('plans', (p) => p.userId === user.id)).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    const plans = (await list('plans', { userId: user.id })).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     return json({ plans })
   } catch (e) {
     return handle(e)
@@ -64,7 +65,7 @@ export async function POST(req: NextRequest) {
     const body = Body.parse(await req.json())
     const user = await currentUser()
     if (!user) return fail('Please sign in to create your business plan.', 401)
-    if (rateLimited(`plan:${user.id}`, 40)) return fail('Too many requests. Please wait a few minutes.', 429)
+    if (await overLimit(`plan:${user.id}`, 40)) return fail('Too many requests. Please wait a few minutes.', 429)
 
     if (body.action === 'email') {
       const p = await get('plans', body.id)
@@ -79,7 +80,7 @@ export async function POST(req: NextRequest) {
     if (!s || !job) return fail('That job title was not found. Please go back to your Opportunity Map.', 404)
     if (s.userId && s.userId !== user.id) return fail('That job title was not found. Please go back to your Opportunity Map.', 404)
     backend.requireBackend()
-    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+    const ip = clientIp(req)
 
     if (body.action === 'options') {
       s.planOptions ??= {}

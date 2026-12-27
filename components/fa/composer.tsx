@@ -26,7 +26,7 @@ export function Composer({ placeholder, disabled, onSend }: { placeholder: strin
   }
   return (
     <form
-      className={`flex items-end gap-2 rounded-lg border bg-[#111] p-2 transition-colors ${disabled ? 'border-gray-800' : 'border-gray-700 focus-within:border-[#D4A017]'}`}
+      className={`flex items-end gap-2 rounded-lg border bg-fa-surface p-2 transition-colors ${disabled ? 'border-fa-tint2' : 'border-fa-line focus-within:border-fa-primary'}`}
       onSubmit={(e) => {
         e.preventDefault()
         send()
@@ -48,9 +48,9 @@ export function Composer({ placeholder, disabled, onSend }: { placeholder: strin
         }}
         maxLength={2000}
         placeholder={placeholder}
-        className="max-h-[200px] flex-1 resize-none bg-transparent px-2 py-2 text-sm md:text-base text-white placeholder:text-gray-500 focus:outline-none disabled:cursor-not-allowed"
+        className="max-h-[200px] flex-1 resize-none bg-transparent px-2 py-2 text-sm md:text-base text-fa-ink placeholder:text-fa-faint focus:outline-none disabled:cursor-not-allowed"
       />
-      <button type="submit" disabled={disabled || !text.trim()} aria-label="Send" className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-[#D4A017] text-black transition-all duration-300 hover:opacity-90 disabled:opacity-40">
+      <button type="submit" disabled={disabled || !text.trim()} aria-label="Send" className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-fa-primary text-white transition-all duration-300 hover:opacity-90 disabled:opacity-40">
         <ArrowUp className="h-5 w-5" />
       </button>
     </form>

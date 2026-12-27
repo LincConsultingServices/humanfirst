@@ -1,0 +1,39 @@
+/*
+ * Opportunity Agent / Future Accelerator colours. Only the agent's own files use these:
+ * components/fa/*, lib/fa/ui.ts and app/future-accelerator/*. Colours only, no layout.
+ */
+@theme {
+  --color-fa-page: #F8FAFC;    /* Off White */
+  --color-fa-surface: #FFFFFF;
+  --color-fa-tint: #E6EEF4;    /* Light Blue */
+  --color-fa-tint2: #D7E3F2;   /* Gradient Tint */
+  --color-fa-line: #B7C8D9;    /* Soft Blue */
+  --color-fa-accent: #6B7BAF;  /* Accent Purple: lines and shapes, not small text */
+  --color-fa-primary: #4E5B8F; /* Deep Blue */
+  --color-fa-ink: #2B2F5B;     /* Navy Purple */
+  /* Readable text shades between Navy Purple and Accent Purple */
+  --color-fa-body: #3F466F;
+  --color-fa-muted: #4F577C;
+  --color-fa-faint: #5A6285;
+  --color-fa-danger: #A93A34;
+}
+
+/* The soft blue wash behind the agent's pages; it fades into Off White. */
+.fa-theme {
+  background-image:
+    radial-gradient(55% 70% at 100% 0%, rgb(107 123 175 / 0.34), transparent 70%),
+    radial-gradient(60% 80% at 0% 0%, rgb(183 200 217 / 0.6), transparent 72%),
+    linear-gradient(180deg, rgb(215 227 242 / 0.7), rgb(248 250 252 / 0) 100%);
+  background-repeat: no-repeat;
+  background-size: 100% 60rem;
+}
+/* The full-screen agent's top bar stays dark so the white logo is readable. */
+.fa-bar { background-image: linear-gradient(100deg, #2B2F5B, #4E5B8F); }
+
+/* The site's shared loading mark, recoloured only while it is shown inside the agent. */
+.fa-theme .hf-loader .hf-ring { border-color: rgb(107 123 175 / 0.25); border-top-color: #4E5B8F; border-right-color: #4E5B8F; }
+.fa-theme .hf-loader .hf-dot { background: #6B7BAF; box-shadow: 0 0 10px 3px rgb(107 123 175 / 0.6); }
+.fa-theme .hf-loader .hf-sparkle { color: #6B7BAF; }
+.fa-theme .hf-loader .hf-word { color: #4E5B8F; }
+.fa-theme .hf-loader > p:not(.hf-word) { color: #4F577C; }
+.fa-theme .bg-black:has(> .hf-loader) { background-color: #F8FAFC; }

@@ -11,6 +11,12 @@ dist/
 # Local env & logs
 .env
 .env*.local
+.env.*
+!.env.example
+
+# Local customer records: never upload
+.data/
+.claude/
 *.log
 
 # Editor / OS

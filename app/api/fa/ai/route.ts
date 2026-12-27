@@ -1,10 +1,11 @@
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { currentSession, newId } from '@/lib/fa/auth'
-import { aiMode, fail, handle, json, rateLimited } from '@/lib/fa/http'
+import { aiMode, fail, handle, json } from '@/lib/fa/http'
 import * as backend from '@/lib/fa/backend-journey'
+import { clientIp } from '@/lib/fa/client-ip'
 import { safestFirst } from '@/lib/fa/quick'
-import { put, track } from '@/lib/fa/store'
+import { put, track, overLimit } from '@/lib/fa/store'
 import type { CareerMap, FASession, Idea, Job, PitchDoc } from '@/lib/fa/types'
 
 export const dynamic = 'force-dynamic'
@@ -95,11 +96,11 @@ export async function POST(req: NextRequest) {
     const body = Body.parse(await req.json())
     const s = await currentSession(true)
     if (!s) return fail('Could not start your session. Please reload the page.', 500)
-    if (rateLimited(s.id, 60)) return fail('Too many requests. Please wait a few minutes.', 429)
+    if (await overLimit(s.id, 60)) return fail('Too many requests. Please wait a few minutes.', 429)
     const now = new Date().toISOString()
     // Every AI step runs on the Human First Backend; the session and screens stay on the website.
     backend.requireBackend()
-    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+    const ip = clientIp(req)
     s.aiMode = aiMode()
 
     if (body.task === 'unlock') {

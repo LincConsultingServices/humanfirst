@@ -3,7 +3,10 @@ node_modules
 build
 dist
 .vscode
-.env
+.env*
+!.env.example
+.data
+.claude
 .git
 npm-debug.log
 .DS_Store

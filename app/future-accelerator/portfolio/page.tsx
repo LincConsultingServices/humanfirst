@@ -115,7 +115,7 @@ function PortfolioView({ p: initial, user }: { p: Portfolio; user: PublicUser })
   const [p] = useState(initial)
   const [note, setNote] = useState<string | null>(null)
   const c = contactOf(p, user)
-  const block = 'rounded-lg bg-white text-gray-900 p-5 md:p-6'
+  const block = 'rounded-lg bg-white text-fa-ink p-5 md:p-6'
   const head = (t: string) => <h2 className="mb-3 text-sm font-bold tracking-wider text-white px-3 py-2 -mx-5 md:-mx-6 -mt-5 md:-mt-6 rounded-t-lg" style={{ backgroundColor: PB.hired }}>{t}</h2>
   const download = () =>
     downloadAtsPdf(p, c).then(() => trackEvent('pdf_downloaded', { kind: 'ats_portfolio' })).catch((e) => setNote((e as Error).message))
@@ -151,7 +151,7 @@ function PortfolioView({ p: initial, user }: { p: Portfolio; user: PublicUser })
               <p className="font-bold">{i + 1}. {x.title}</p>
               <p className="text-sm"><span className="font-bold">Problem it shows I can solve:</span> {x.problem}</p>
               <ol className="mt-1 list-decimal pl-5 text-sm">{x.steps.map((st) => <li key={st}>{st}</li>)}</ol>
-              <p className="mt-1 text-sm text-gray-600"><span className="font-bold">What it proves:</span> {x.shows}</p>
+              <p className="mt-1 text-sm text-fa-muted"><span className="font-bold">What it proves:</span> {x.shows}</p>
             </div>
           ))}
         </div>
@@ -175,7 +175,7 @@ function PortfolioView({ p: initial, user }: { p: Portfolio; user: PublicUser })
         <a href={BOOKING_URL} target="_blank" rel="noopener noreferrer" className={ui.btnOutline} onClick={() => trackEvent('booking_clicked', { from: 'portfolio' })}>REVIEW IT WITH KK</a>
         <Link href="/future-accelerator" className={ui.btnGhost}>Back to my Opportunity Map</Link>
       </div>
-      <p className="text-xs text-gray-500">Written with AI as a starting point. Portfolio projects are planned work: keep them as &quot;in progress&quot; until you have done them.</p>
+      <p className="text-xs text-fa-faint">Written with AI as a starting point. Portfolio projects are planned work: keep them as &quot;in progress&quot; until you have done them.</p>
     </div>
   )
 }
@@ -221,7 +221,7 @@ function PortfolioRouter() {
   if (!id && !jobId) {
     return (
       <div className={`${ui.card} p-8 max-w-3xl`}>
-        <p className="text-white font-bold mb-4">Choose a job title on your Opportunity Map first.</p>
+        <p className="text-fa-ink font-bold mb-4">Choose a job title on your Opportunity Map first.</p>
         <Link href="/future-accelerator" className={ui.btn}>GO TO MY OPPORTUNITY MAP</Link>
       </div>
     )
@@ -233,7 +233,7 @@ function PortfolioRouter() {
 
 export default function PortfolioPage() {
   return (
-    <main className="bg-black text-white min-h-screen">
+    <main className="fa-theme bg-fa-page text-fa-ink min-h-screen">
       <Header />
       <section className="px-4 md:px-6 py-16 md:py-20">
         <div className="max-w-6xl mx-auto">

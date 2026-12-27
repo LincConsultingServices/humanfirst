@@ -1,18 +1,20 @@
 // Server-only: password hashing, signed cookies, and session/user resolution.
 import crypto from 'crypto'
 import { cookies } from 'next/headers'
-import { get, put, secretFile } from './store'
+import type { Allowance } from './backend'
+import { get, list, put, secretFile } from './store'
 import type { FASession, User } from './types'
 
 export const SID_COOKIE = 'hf_fa_sid'
 export const USER_COOKIE = 'hf_fa_user'
+/** Names the guest's AI allowance. Kept through new journeys and signing out; holds no personal data. */
+export const GUEST_COOKIE = 'hf_fa_gid'
 
 let cachedSecret: string | null = null
 async function secret() {
   if (process.env.AUTH_SECRET) return process.env.AUTH_SECRET
-  if (process.env.NODE_ENV === 'production') {
-    console.warn('[fa] AUTH_SECRET is not set; using a generated secret. Set AUTH_SECRET in production.')
-  }
+  // On Cloud Run a generated secret would differ per instance and sign everyone out on each restart.
+  if (process.env.K_SERVICE) throw new Error('AUTH_SECRET is not set')
   cachedSecret ??= await secretFile()
   return cachedSecret
 }
@@ -76,6 +78,19 @@ export async function currentSid(): Promise<string | null> {
   return unsign((await cookies()).get(SID_COOKIE)?.value)
 }
 
+/** Whose AI allowance this request uses: the signed-in account, or else this browser's guest id. */
+export async function aiAllowance(sessionId: string): Promise<Allowance> {
+  const user = await currentUser()
+  if (user) return { bud: user.id, tier: 'member' }
+  const c = await cookies()
+  const known = await unsign(c.get(GUEST_COOKIE)?.value)
+  if (known) return { bud: known, tier: 'guest' }
+  // Made from the first journey's id, so two requests at the same moment agree on it.
+  const bud = `g_${sessionId}`
+  c.set(GUEST_COOKIE, await sign(bud), cookieOpts)
+  return { bud, tier: 'guest' }
+}
+
 export function emptySession(id: string): FASession {
   const now = new Date().toISOString()
   return {
@@ -135,8 +150,7 @@ export async function attachSessionToUser(user: User) {
     user.sessionIds.push(s.id)
     await put('users', user.id, user)
   }
-  const { list } = await import('./store')
-  for (const v of await list('validations', (v) => v.sessionId === sid && !v.userId)) {
+  for (const v of (await list('validations', { sessionId: sid })).filter((v) => !v.userId)) {
     v.userId = user.id
     await put('validations', v.id, v)
   }

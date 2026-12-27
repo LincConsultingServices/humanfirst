@@ -3,7 +3,8 @@
 // with a short-lived signed user assertion. Streams (text/event-stream) pass through.
 import { NextRequest } from 'next/server'
 import { currentUser } from '@/lib/fa/auth'
-import { backendConfigured, userAssertion } from '@/lib/fa/backend'
+import { backendConfigured, backendFetch, userAssertion } from '@/lib/fa/backend'
+import { clientIp } from '@/lib/fa/client-ip'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 300
@@ -28,20 +29,19 @@ async function forward(req: NextRequest, { params }: { params: Promise<{ path: s
   const user = await currentUser()
   if (!user) return error(401, 'UNAUTHENTICATED', 'Please sign in to continue.')
 
-  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+  const ip = clientIp(req)
   let res: Response
   try {
-    res = await fetch(`${process.env.BACKEND_URL}/api/v1/${path}${req.nextUrl.search}`, {
+    res = await backendFetch(`${path}${req.nextUrl.search}`, {
       method: req.method,
       headers: {
-        authorization: `Bearer ${userAssertion(user, ip)}`,
+        authorization: `Bearer ${userAssertion(user, ip, { bud: user.id, tier: 'member' })}`,
         'content-type': 'application/json',
         accept: req.headers.get('accept') ?? 'application/json',
         'x-request-id': crypto.randomUUID(),
       },
       body: req.method === 'POST' ? await req.text() : undefined,
       signal: req.signal, // browser disconnect → backend cancels the AI call
-      cache: 'no-store',
     })
   } catch (e) {
     if (req.signal.aborted) return new Response(null, { status: 499 })
