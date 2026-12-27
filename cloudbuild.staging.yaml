@@ -5,8 +5,8 @@ substitutions:
   _SERVICE: humanfirst-web-staging
   _REPO: web
   _TAG: latest
-  _BACKEND_URL: https://staging---human-first-backend-cuobf3crfa-uc.a.run.app
-  _BACKEND_AUDIENCE: https://human-first-backend-cuobf3crfa-uc.a.run.app   # the service's own address, without the tag
+  _BACKEND_URL: https://human-first-backend-staging-cuobf3crfa-uc.a.run.app   # the separate staging backend, with its own database
+  _BACKEND_AUDIENCE: https://human-first-backend-staging-cuobf3crfa-uc.a.run.app
 
 steps:
   - name: gcr.io/cloud-builders/docker
