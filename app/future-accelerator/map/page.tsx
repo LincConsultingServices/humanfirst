@@ -61,7 +61,7 @@ function MapContent() {
         <button className={ui.btn} onClick={download} disabled={saving}>{saving ? 'PREPARING PDF…' : 'DOWNLOAD PDF'}</button>
         <Link href="/future-accelerator" className={ui.btnOutline}>VALIDATE AN IDEA OR GENERATE A PORTFOLIO</Link>
       </div>
-      <GapsTable rows={gapRows(s)} />
+      <GapsTable rows={gapRows(s)} title="My top 3 problems" />
       <FounderTable ideas={ideasOf(s)} title="FOUNDER PATH · MY TOP BUSINESS IDEAS" />
       <HiredTable jobs={jobsOf(s)} title="HIRED PATH · MY TOP JOB TITLES" />
       <CareerMapView s={s} name={user?.profile.fullName} idea={idea1} job={job1} />

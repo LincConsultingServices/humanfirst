@@ -416,9 +416,9 @@ async function renderMapPdf(s: FASession, profile: Profile) {
     w.kv('In 30 days', m.nextActions.in30Days)
 
     w.heading('My pitch', PB_DARK)
-    w.para(`"Because I have ${m.pitch.advantage}..."`)
-    w.para(`"...I see a problem most people miss: ${m.pitch.problem}."`)
-    w.para(`"My solution is ${m.pitch.solution}. Only I can build it because ${(m.pitch.onlyBecause ?? '').replace(/\.$/, '')}."`)
+    w.para(`"My unfair advantage is ${m.pitch.advantage}."`)
+    w.para(`"I see a problem most people miss: ${m.pitch.problem}."`)
+    w.para(`"My solution: ${m.pitch.solution}.${m.pitch.onlyBecause ? ` I can build it because ${m.pitch.onlyBecause.replace(/\.$/, '')}.` : ''}"`)
     if (m.pitch.founderLine) w.para(`As an aspiring Founder, "${m.pitch.founderLine}"`)
     if (m.pitch.ceoLine) w.para(`As an aspiring CEO, "${m.pitch.ceoLine}"`)
   }

@@ -75,12 +75,10 @@ export function StationThreeHeader() {
   )
 }
 
-export function GapsTable({ rows }: { rows: { problem: string; who: string }[] }) {
+export function GapsTable({ rows, title }: { rows: { problem: string; who: string }[]; title: string }) {
   return (
     <div>
-      <p className="mb-3 text-lg font-bold text-fa-ink">
-        Choose your top 3 Market Gaps or Pain Points <span className="text-sm font-normal text-fa-muted">(Not feeling it? <em>You can write on your own too</em>):</span>
-      </p>
+      <p className="mb-3 text-lg font-bold text-fa-ink">{title}</p>
       <div className={paper}>
         <table className="w-full border-collapse">
           <thead style={{ backgroundColor: PB.dark }}>
@@ -114,7 +112,7 @@ export function FounderTable({ ideas, title = 'FOUNDER PATH · MY TOP BUSINESS I
     <section id="fa-founder" className="scroll-mt-6">
       <PageTitle icon={<Rocket className="h-7 w-7" aria-hidden />} color={PB.founder}>{title}</PageTitle>
       <p className="mb-4 text-sm font-bold text-fa-body">{note}</p>
-      <div className={`${paper} overflow-x-auto`}>
+      <div className={`${paper} relative overflow-x-auto`}>
         <table className="w-full min-w-[1000px] border-collapse">
           <thead style={{ backgroundColor: PB.founder }}>
             <tr>
@@ -181,7 +179,7 @@ export function HiredTable({ jobs, title = 'HIRED PATH · MY TOP JOB TITLE', not
     <section id="fa-hired" className="scroll-mt-6">
       <PageTitle icon={<Briefcase className="h-7 w-7" aria-hidden />} color={PB.founder}>{title}</PageTitle>
       <p className="mb-4 text-sm font-bold text-fa-body">{note}</p>
-      <div className={`${paper} overflow-x-auto`}>
+      <div className={`${paper} relative overflow-x-auto`}>
         <table className="w-full min-w-[1000px] border-collapse">
           <thead style={{ backgroundColor: PB.hired }}>
             <tr>
@@ -300,12 +298,12 @@ export function CareerMapView({ s, name, idea, job }: { s: FASession; name?: str
             </table>
             <div className="p-4 text-sm text-white leading-relaxed" style={{ backgroundColor: PB.dark }}>
               <p className="mb-2 text-center font-bold">MY PITCH:</p>
-              <p>&quot;Because I have <strong>{m.pitch.advantage}</strong>...&quot;</p>
-              <p>&quot;...I see a problem most people miss: <strong>{m.pitch.problem}</strong>.&quot;</p>
-              <p>&quot;My solution is <strong>{m.pitch.solution}</strong>.</p>
-              {m.pitch.onlyBecause && <p>Only I can build it because <strong>{m.pitch.onlyBecause.replace(/\.$/, '')}</strong>.&quot;</p>}
+              <p>&quot;My unfair advantage is <strong>{m.pitch.advantage}</strong>.&quot;</p>
+              <p>&quot;I see a problem most people miss: <strong>{m.pitch.problem}</strong>.&quot;</p>
+              <p>&quot;My solution: <strong>{m.pitch.solution}</strong>.&quot;</p>
+              {m.pitch.onlyBecause && <p>&quot;I can build it because <strong>{m.pitch.onlyBecause.replace(/\.$/, '')}</strong>.&quot;</p>}
               {m.pitch.founderLine && <p className="mt-2">As an aspiring Founder, &quot;{m.pitch.founderLine}&quot;</p>}
-              {m.pitch.ceoLine && <p className="mt-1">As an aspiring CEO &quot;{m.pitch.ceoLine}&quot;</p>}
+              {m.pitch.ceoLine && <p className="mt-1">As an aspiring CEO, &quot;{m.pitch.ceoLine}&quot;</p>}
             </div>
           </div>
         )}

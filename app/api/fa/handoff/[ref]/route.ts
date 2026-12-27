@@ -27,9 +27,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ ref
         type: 'pitch',
         idea: p.idea,
         pitch: {
-          because: `Because I have ${p.pitch.advantage}`,
+          because: `My unfair advantage is ${p.pitch.advantage}`,
           problem: `I see a problem most people miss: ${p.pitch.problem}`,
-          solution: `My solution is: ${p.pitch.solution}`,
+          solution: `My solution: ${p.pitch.solution}`,
         },
         updatedAt: p.updatedAt,
         source: 'humanfirst-future-accelerator',
