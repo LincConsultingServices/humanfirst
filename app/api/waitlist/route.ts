@@ -2,8 +2,8 @@ import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { currentUser } from '@/lib/fa/auth'
 import { emailConfigured, sendMail, siteUrl } from '@/lib/fa/email'
-import { fail, handle, json, rateLimited } from '@/lib/fa/http'
-import { get, put, track } from '@/lib/fa/store'
+import { fail, handle, json } from '@/lib/fa/http'
+import { get, put, track, overLimit } from '@/lib/fa/store'
 import type { User, WaitlistEntry } from '@/lib/fa/types'
 
 export const dynamic = 'force-dynamic'
@@ -80,7 +80,7 @@ async function notifyKK(user: User, e: WaitlistEntry) {
     return
   }
   try {
-    const r = await sendMail(WAITLIST_RECIPIENT, SUBJECT, kkEmail(user, e))
+    const r = await sendMail(WAITLIST_RECIPIENT, SUBJECT, kkEmail(user, e), [], { internal: true })
     if (r.sent) {
       e.notifiedAt = new Date().toISOString()
       e.notifyError = undefined
@@ -103,7 +103,7 @@ export async function POST(req: NextRequest) {
   try {
     const user = await currentUser()
     if (!user) return fail('Please log in to join the waitlist.', 401)
-    if (rateLimited(`waitlist:${user.id}`, 20)) return fail('Too many attempts. Please wait a few minutes and try again.', 429)
+    if (await overLimit(`waitlist:${user.id}`, 20)) return fail('Too many attempts. Please wait a few minutes and try again.', 429)
 
     const body = Body.parse(await req.json())
     const id = entryId(user.id, body.feature)

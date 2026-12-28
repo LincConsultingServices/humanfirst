@@ -4,17 +4,17 @@ import { Briefcase, Rocket } from 'lucide-react'
 import type { CareerMap, FASession, Idea, Job, MarketGap } from '@/lib/fa/types'
 import { trackEvent } from './client'
 
-// Views that copy the Future Accelerator playbook pages (white paper, the playbook's greens):
+// Views that copy the Future Accelerator playbook pages (white paper, in the agent's blues):
 // Station 3 market-gap table, the Founder and Hired path tables, the Career Accelerator Map
 // and "What's next?". Ideas and jobs are always listed safest first (Low risk at the top).
 
 export const PB = {
-  dark: '#145A14', // Station 3 / map labels
-  title: '#5DB82A', // "MARKET GAP THAT YOU CAN SOLVE"
-  founder: '#66CC1F',
-  founderLight: '#E6F4D7',
-  hired: '#2E4B40',
-  hiredLight: '#D7E3DF',
+  dark: '#2B2F5B', // Station 3 / map labels
+  title: '#4E5B8F', // "MARKET GAP THAT YOU CAN SOLVE"
+  founder: '#4E5B8F',
+  founderLight: '#E6EEF4',
+  hired: '#2B2F5B',
+  hiredLight: '#D7E3F2',
 }
 
 export function ideasOf(s: FASession): Idea[] {
@@ -24,21 +24,21 @@ export function jobsOf(s: FASession): Job[] {
   return s.topJobs.map((id) => s.jobs.find((j) => j.id === id)).filter(Boolean) as Job[]
 }
 
-const paper = 'rounded-lg bg-white text-gray-900 overflow-hidden'
+const paper = 'rounded-lg bg-white text-fa-ink overflow-hidden shadow-[0_0_0_1px_#D7E3F2]'
 const th = 'px-3 py-3 text-left text-xs font-bold text-white align-bottom border-r border-white/30 last:border-r-0'
-const td = 'px-3 py-3 text-sm align-top border-t border-r border-gray-300 last:border-r-0 leading-relaxed'
+const td = 'px-3 py-3 text-sm align-top border-t border-r border-fa-line last:border-r-0 leading-relaxed'
 
 function PageTitle({ icon, children, color }: { icon?: React.ReactNode; children: React.ReactNode; color: string }) {
   return (
     <div className="mb-3">
-      <h3 className="flex items-center gap-3 text-2xl md:text-3xl font-normal tracking-tight text-white">{icon}{children}</h3>
+      <h3 className="flex items-center gap-3 text-2xl md:text-3xl font-normal tracking-tight text-fa-ink">{icon}{children}</h3>
       <div className="mt-2 h-[3px] w-full" style={{ backgroundColor: color }} />
     </div>
   )
 }
 
 function Risk({ risk }: { risk: Idea['risk'] }) {
-  const color = risk === 'Low' ? '#2E7D16' : risk === 'High' ? '#C2410C' : '#6B7280'
+  const color = risk === 'Low' ? '#4E5B8F' : risk === 'High' ? '#A93A34' : '#5A6285'
   return <span className="text-xs font-bold" style={{ color }}>{risk === 'Neutral' ? 'Neutral' : `${risk} risk`}</span>
 }
 
@@ -55,7 +55,7 @@ function PickCell({ id, select }: { id: string; select: Select }) {
         aria-pressed={on}
         aria-label={on ? (select.max > 1 ? `Picked #${n + 1}, click to remove` : 'Picked, click to remove') : 'Pick'}
         disabled={select.max > 1 && !on && select.picked.length >= select.max}
-        className={`mx-auto flex h-7 w-7 items-center justify-center rounded border-2 text-xs font-black disabled:opacity-30 ${on ? 'border-[#145A14] bg-[#145A14] text-white' : 'border-gray-400 text-transparent hover:border-[#145A14]'}`}
+        className={`mx-auto flex h-7 w-7 items-center justify-center rounded border-2 text-xs font-black disabled:opacity-30 ${on ? 'border-fa-ink bg-fa-ink text-white' : 'border-fa-accent text-transparent hover:border-fa-ink'}`}
       >
         {on ? (select.max > 1 ? n + 1 : '✓') : '✓'}
       </button>
@@ -68,19 +68,17 @@ function PickCell({ id, select }: { id: string; select: Select }) {
 export function StationThreeHeader() {
   return (
     <div className="mb-6">
-      <h2 className="text-2xl md:text-4xl font-normal text-white">STATION 3: OUT: <span className="font-bold" style={{ color: PB.title }}>MARKET GAP THAT YOU CAN SOLVE</span></h2>
+      <h2 className="text-2xl md:text-4xl font-normal text-fa-ink">STATION 3: OUT: <span className="font-bold" style={{ color: PB.title }}>MARKET GAP THAT YOU CAN SOLVE</span></h2>
       <div className="mt-2 h-px w-full max-w-3xl" style={{ backgroundColor: PB.title }} />
-      <p className="mt-3 text-sm text-gray-400">8 minutes | Find the real-world pain people will pay to remove, using your Unfair Advantage</p>
+      <p className="mt-3 text-sm text-fa-muted">8 minutes | Find the real-world pain people will pay to remove, using your Unfair Advantage</p>
     </div>
   )
 }
 
-export function GapsTable({ rows }: { rows: { problem: string; who: string }[] }) {
+export function GapsTable({ rows, title }: { rows: { problem: string; who: string }[]; title: string }) {
   return (
     <div>
-      <p className="mb-3 text-lg font-bold text-white">
-        Choose your top 3 Market Gaps or Pain Points <span className="text-sm font-normal text-gray-400">(Not feeling it? <em>You can write on your own too</em>):</span>
-      </p>
+      <p className="mb-3 text-lg font-bold text-fa-ink">{title}</p>
       <div className={paper}>
         <table className="w-full border-collapse">
           <thead style={{ backgroundColor: PB.dark }}>
@@ -113,8 +111,8 @@ export function FounderTable({ ideas, title = 'FOUNDER PATH · MY TOP BUSINESS I
   return (
     <section id="fa-founder" className="scroll-mt-6">
       <PageTitle icon={<Rocket className="h-7 w-7" aria-hidden />} color={PB.founder}>{title}</PageTitle>
-      <p className="mb-4 text-sm font-bold text-gray-300">{note}</p>
-      <div className={`${paper} overflow-x-auto`}>
+      <p className="mb-4 text-sm font-bold text-fa-body">{note}</p>
+      <div className={`${paper} relative overflow-x-auto`}>
         <table className="w-full min-w-[1000px] border-collapse">
           <thead style={{ backgroundColor: PB.founder }}>
             <tr>
@@ -141,7 +139,7 @@ export function FounderTable({ ideas, title = 'FOUNDER PATH · MY TOP BUSINESS I
                 <td className={td}>{i.solution}</td>
                 <td className={td}>{i.audience}</td>
                 <td className={`${td} text-center`}><Risk risk={i.risk} /></td>
-                <td className={`${td} text-gray-600`}>{i.keywords.join(', ')}</td>
+                <td className={`${td} text-fa-muted`}>{i.keywords.join(', ')}</td>
                 <td className={td}>{i.firstStep}</td>
                 {onValidate && (
                   <td className={`${td} whitespace-nowrap`}>
@@ -154,7 +152,7 @@ export function FounderTable({ ideas, title = 'FOUNDER PATH · MY TOP BUSINESS I
                           href={testHref(i)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="rounded border-2 px-3 py-[6px] text-center text-xs font-bold transition-colors hover:bg-gray-100"
+                          className="rounded border-2 px-3 py-[6px] text-center text-xs font-bold transition-colors hover:bg-fa-tint"
                           style={{ borderColor: PB.founder, color: PB.dark }}
                           aria-label={`Test ${i.idea} in the War Room (opens in a new tab)`}
                           onClick={() => trackEvent('test_idea_clicked', { idea: i.idea })}
@@ -180,8 +178,8 @@ export function HiredTable({ jobs, title = 'HIRED PATH · MY TOP JOB TITLE', not
   return (
     <section id="fa-hired" className="scroll-mt-6">
       <PageTitle icon={<Briefcase className="h-7 w-7" aria-hidden />} color={PB.founder}>{title}</PageTitle>
-      <p className="mb-4 text-sm font-bold text-gray-300">{note}</p>
-      <div className={`${paper} overflow-x-auto`}>
+      <p className="mb-4 text-sm font-bold text-fa-body">{note}</p>
+      <div className={`${paper} relative overflow-x-auto`}>
         <table className="w-full min-w-[1000px] border-collapse">
           <thead style={{ backgroundColor: PB.hired }}>
             <tr>
@@ -208,7 +206,7 @@ export function HiredTable({ jobs, title = 'HIRED PATH · MY TOP JOB TITLE', not
                 <td className={td}>{j.solution}</td>
                 <td className={td}>{j.targetCompanies.join(', ')}</td>
                 <td className={`${td} text-center`}><Risk risk={j.risk} /></td>
-                <td className={`${td} text-gray-600`}>{j.keywords.join(', ')}</td>
+                <td className={`${td} text-fa-muted`}>{j.keywords.join(', ')}</td>
                 <td className={td}>{j.portfolioStep}</td>
                 {(onPortfolio || onPlan) && (
                   <td className={`${td} whitespace-nowrap`}>
@@ -231,7 +229,7 @@ export function HiredTable({ jobs, title = 'HIRED PATH · MY TOP JOB TITLE', not
           </tbody>
         </table>
       </div>
-      <p className="mt-2 text-xs text-gray-500">Target companies are suggestions near your city, not verified vacancies.</p>
+      <p className="mt-2 text-xs text-fa-faint">Target companies are suggestions near your city, not verified vacancies.</p>
     </section>
   )
 }
@@ -242,7 +240,7 @@ export function CareerMapView({ s, name, idea, job }: { s: FASession; name?: str
   const m: CareerMap | undefined = s.map
   const pain = gapRows(s)[0]?.problem ?? idea?.problem
   const label = 'px-3 py-2 text-xs font-bold text-white align-top'
-  const cell = 'px-3 py-2 text-sm align-top border border-gray-300'
+  const cell = 'px-3 py-2 text-sm align-top border border-fa-line'
   const row = (k: string, v?: string | string[]) => (
     <p className="border-t border-white/60 px-3 py-2 text-sm">
       <span className="font-bold">{k} </span>{Array.isArray(v) ? v.join(', ') : v}
@@ -253,17 +251,17 @@ export function CareerMapView({ s, name, idea, job }: { s: FASession; name?: str
       <div className={`${paper} p-4 md:p-8`}>
         <p className="text-center text-xs font-bold tracking-wider" style={{ color: PB.title }}>START WITH U</p>
         <h2 className="text-center text-2xl md:text-4xl font-black" style={{ color: PB.dark }}>MY CAREER ACCELERATOR MAP</h2>
-        <p className="mb-5 text-center text-xs text-gray-500">Print this page. Fill it. Stick it on your wall. Look at it every morning.</p>
+        <p className="mb-5 text-center text-xs text-fa-faint">Print this page. Fill it. Stick it on your wall. Look at it every morning.</p>
 
         <table className="mb-4 w-full border-collapse">
           <tbody>
-            <tr><th className={`${label} w-[28%]`} style={{ backgroundColor: PB.dark }}>My name</th><td className={cell}>{name || <span className="text-gray-400">Sign in to add your name</span>}</td></tr>
+            <tr><th className={`${label} w-[28%]`} style={{ backgroundColor: PB.dark }}>My name</th><td className={cell}>{name || <span className="text-fa-muted">Sign in to add your name</span>}</td></tr>
             <tr><th className={label} style={{ backgroundColor: PB.dark }}>My unfair advantage is...</th><td className={cell}>{(s.unfairAdvantage?.statement ?? '').replace(/^my unfair advantage is\s*/i, '')}</td></tr>
             <tr><th className={label} style={{ backgroundColor: PB.dark }}>The pain only I can see</th><td className={cell}>{pain}</td></tr>
           </tbody>
         </table>
 
-        <div className="mb-4 grid border border-gray-300 md:grid-cols-2">
+        <div className="mb-4 grid border border-fa-line md:grid-cols-2">
           <div style={{ backgroundColor: PB.founderLight }}>
             <p className="flex items-center justify-center gap-2 py-2 text-sm font-bold text-white" style={{ backgroundColor: PB.founder }}><Rocket className="h-4 w-4" aria-hidden /> FOUNDER PATH</p>
             {row('My #1 idea:', idea?.idea)}
@@ -285,7 +283,7 @@ export function CareerMapView({ s, name, idea, job }: { s: FASession; name?: str
         </div>
 
         {m && (
-          <div className="grid border border-gray-300 md:grid-cols-2">
+          <div className="grid border border-fa-line md:grid-cols-2">
             <table className="w-full border-collapse">
               <thead><tr><th colSpan={3} className={`${label} text-left`} style={{ backgroundColor: PB.dark }}>My next 3 actions</th></tr></thead>
               <tbody>
@@ -300,12 +298,12 @@ export function CareerMapView({ s, name, idea, job }: { s: FASession; name?: str
             </table>
             <div className="p-4 text-sm text-white leading-relaxed" style={{ backgroundColor: PB.dark }}>
               <p className="mb-2 text-center font-bold">MY PITCH:</p>
-              <p>&quot;Because I have <strong>{m.pitch.advantage}</strong>...&quot;</p>
-              <p>&quot;...I see a problem most people miss: <strong>{m.pitch.problem}</strong>.&quot;</p>
-              <p>&quot;My solution is <strong>{m.pitch.solution}</strong>.</p>
-              {m.pitch.onlyBecause && <p>Only I can build it because <strong>{m.pitch.onlyBecause.replace(/\.$/, '')}</strong>.&quot;</p>}
+              <p>&quot;My unfair advantage is <strong>{m.pitch.advantage}</strong>.&quot;</p>
+              <p>&quot;I see a problem most people miss: <strong>{m.pitch.problem}</strong>.&quot;</p>
+              <p>&quot;My solution: <strong>{m.pitch.solution}</strong>.&quot;</p>
+              {m.pitch.onlyBecause && <p>&quot;I can build it because <strong>{m.pitch.onlyBecause.replace(/\.$/, '')}</strong>.&quot;</p>}
               {m.pitch.founderLine && <p className="mt-2">As an aspiring Founder, &quot;{m.pitch.founderLine}&quot;</p>}
-              {m.pitch.ceoLine && <p className="mt-1">As an aspiring CEO &quot;{m.pitch.ceoLine}&quot;</p>}
+              {m.pitch.ceoLine && <p className="mt-1">As an aspiring CEO, &quot;{m.pitch.ceoLine}&quot;</p>}
             </div>
           </div>
         )}
@@ -317,11 +315,11 @@ export function CareerMapView({ s, name, idea, job }: { s: FASession; name?: str
 // ---------------------------------------------------------------- WHAT'S NEXT? (playbook page)
 
 export function WhatsNext({ warRoomHref, bookingHref, onWarRoom, onBook }: { warRoomHref: string; bookingHref: string; onWarRoom?: () => void; onBook?: () => void }) {
-  const cell = 'px-4 py-3 text-sm border-t border-r border-gray-300 last:border-r-0'
+  const cell = 'px-4 py-3 text-sm border-t border-r border-fa-line last:border-r-0'
   return (
     <section id="fa-whats-next" className="scroll-mt-6">
       <PageTitle color={PB.founder}>WHAT&apos;S NEXT?</PageTitle>
-      <p className="mb-4 text-sm font-bold text-gray-300">Two ways to keep going with HumanFirst Leadership Institute, America.</p>
+      <p className="mb-4 text-sm font-bold text-fa-body">Two ways to keep going with HumanFirst Leadership Institute, America.</p>
       <div className={paper}>
         <table className="w-full border-collapse">
           <thead>

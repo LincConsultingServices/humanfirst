@@ -1,11 +1,15 @@
-// Server-only: runs the Future Accelerator journey steps on the Human First Backend
-// (when FA_AI_BACKEND=1) and maps its results onto the FASession the screens already render.
-import { AIError } from './ai'
-import { backendConfigured, userAssertion } from './backend'
+// Server-only: runs every Future Accelerator AI step on the Human First Backend
+// and maps its results onto the FASession the screens already render.
+import { AIError } from './http'
+import { aiAllowance } from './auth'
+import { backendConfigured, backendFetch, userAssertion } from './backend'
 import { safestFirst } from './quick'
-import type { FASession, FiveU, Idea, Job, MarketGap, Portfolio, Risk, Validation, ValidationReport } from './types'
+import type { BusinessPlan, FASession, FiveU, Idea, Job, MarketGap, PlanOption, Portfolio, Risk, Validation, ValidationReport } from './types'
 
-export const journeyOnBackend = () => process.env.FA_AI_BACKEND === '1' && backendConfigured()
+/** Every AI step runs on the Human First Backend; the website keeps no AI of its own. */
+export function requireBackend() {
+  if (!backendConfigured()) throw new BackendError('The AI service is not set up on this server yet (BACKEND_URL is missing).', 503, 'BACKEND_NOT_CONFIGURED')
+}
 
 type Loc = { city: string; state: string; country: string }
 type BackendJob = {
@@ -31,21 +35,21 @@ export class BackendError extends AIError {
 
 /**
  * The backend user for this journey: the session, so the results stay reachable when the visitor
- * signs in half-way (the portfolio and validator need an account). Per-user quotas therefore count
- * per session; the backend's per-IP limits and global AI budget still apply.
+ * signs in half-way (the portfolio and validator need an account). The AI allowance is separate: it
+ * belongs to the person (see aiAllowance), so starting a new journey does not reset it.
  */
 function subject(s: Pick<FASession, 'id'>) {
   return { id: `fa_${s.id}` }
 }
 
 async function call<T>(s: Pick<FASession, 'id'>, path: string, body: unknown, clientIp?: string, method: 'POST' | 'PUT' = 'POST'): Promise<T> {
+  const allowance = await aiAllowance(s.id)
   let res: Response
   try {
-    res = await fetch(`${process.env.BACKEND_URL!.replace(/\/$/, '')}/api/v1/${path}`, {
+    res = await backendFetch(path, {
       method,
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${userAssertion(subject(s), clientIp)}` },
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${userAssertion(subject(s), clientIp, allowance)}` },
       body: JSON.stringify(body),
-      cache: 'no-store',
       // a validation report is web research plus a long write-up; the page allows 300 s
       signal: AbortSignal.timeout(path.endsWith('/report') ? 280_000 : 170_000),
     })
@@ -161,7 +165,7 @@ function toJob(j: BackendJob, roleRisk: Map<string, Risk>): Job {
     solution: j.whyFit ?? '',
     // A live listing names its company; an AI-suggested role has kinds of employers only, never invented names.
     targetCompanies: j.company ? [j.company] : j.employerTypes ?? [],
-    risk: j.risk ?? (matched && roleRisk.get(matched)) ?? 'Neutral',
+    risk: j.risk ?? (matched ? roleRisk.get(matched) : undefined) ?? 'Neutral',
     keywords: j.keywords ?? [],
     portfolioStep: j.firstStep ?? '',
     humanEdge: { trust: 0, presence: 0, judgment: 0, local: 0, relationships: 0 },
@@ -182,7 +186,15 @@ export async function opportunities(s: FASession, loc: Loc, ip?: string): Promis
   const chosen = s.gaps.filter((g) => s.selectedGaps.includes(g.id))
   const short = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t)
   const notes = `Give 5 NEW ideas, each solving one of the problems the person picked: ${chosen.map((g) => `${short(g.problem, 180)}${g.who ? ` (who: ${short(g.who, 80)})` : ''}`).join('; ')}. Do not repeat these existing ideas: ${short(kept.map((i) => i.idea).join('; '), 250)}`
-  const extra = chosen.length ? (await discover(s, loc, ip, short(notes, 1000))).opportunities.map(toIdea) : []
+  // Ideas and job titles do not depend on each other, so they are found at the same time.
+  const [found, jobsRes] = await Promise.all([
+    chosen.length ? discover(s, loc, ip, short(notes, 1000)) : null,
+    withPrereq(
+      () => call<{ verified: BackendJob[]; aiSuggested: BackendJob[]; notice: string | null }>(s, 'jobs/discover', { location: toLocation(loc) }, ip),
+      () => advantage(s, ip),
+    ),
+  ])
+  const extra = (found?.opportunities ?? []).map(toIdea)
   const rest = kept.filter((i) => !picked.includes(i))
   // The extra research can come back with an idea already on the list: keep the first of each title.
   const seen = new Set<string>()
@@ -191,10 +203,6 @@ export async function opportunities(s: FASession, loc: Loc, ip?: string): Promis
     return !seen.has(key) && !!seen.add(key)
   })
 
-  const jobsRes = await withPrereq(
-    () => call<{ verified: BackendJob[]; aiSuggested: BackendJob[]; notice: string | null }>(s, 'jobs/discover', { location: toLocation(loc) }, ip),
-    () => advantage(s, ip),
-  )
   const roleRisk = new Map(jobsRes.aiSuggested.filter((j) => j.risk).map((j) => [j.title, j.risk as Risk]))
   const jobs = [...jobsRes.verified, ...jobsRes.aiSuggested].map((j) => toJob(j, roleRisk))
   return { ideas: safestFirst(ideas), jobs: safestFirst(jobs), notice: jobsRes.notice ?? undefined }
@@ -281,4 +289,48 @@ export async function validationReport(v: Validation, ip?: string): Promise<Vali
 /** The founder's real result for one experiment, saved on the backend apart from the AI report. */
 export async function recordExperiment(v: Validation, experimentId: string, result: { actualResult: string; meaning?: string; nextAction?: string }, ip?: string) {
   await call(owner(v), `validator/ideas/${v.backendId}/experiments/${encodeURIComponent(experimentId)}`, result, ip, 'PUT')
+}
+
+// ---------------------------------------------------------------- Improve and the interview business plan
+
+/** Runs a coaching call; if the backend has no unfair advantage for this visitor yet, rebuilds it once first. */
+const coach = <T>(s: FASession, path: string, body: unknown, ip?: string) => withPrereq(() => call<T>(s, path, body, ip), () => advantage(s, ip))
+
+const ideaIn = (i: Idea) => ({ title: i.idea, solution: i.solution || undefined, audience: i.audience || undefined, problem: i.problem || undefined })
+const jobIn = (j: Job) => ({ title: j.title, solution: j.solution || undefined, companies: j.targetCompanies.slice(0, 6) })
+const painPoints = (s: FASession) => s.gaps.filter((g) => s.selectedGaps.includes(g.id)).map((g) => `${g.problem} (who has it: ${g.who})`.slice(0, 400))
+
+type BackendNewIdea = { title: string; oneLiner: string; problem: string; solution: string; audience: string; keywords: string[]; firstStep: string; risk: Risk }
+
+/** Step 5 Improve: Combine two ideas, a $0 version of one, or a Skeptic review of an idea or job. */
+export async function improve(s: FASession, action: 'combine' | 'zero-budget' | 'skeptic', ideaIds: string[], jobId?: string, ip?: string): Promise<{ idea?: Idea; criticisms?: { challenge: string; response: string }[] }> {
+  const ideas = ideaIds.map((id) => s.ideas.find((i) => i.id === id)).filter(Boolean) as Idea[]
+  const job = jobId ? s.jobs.find((j) => j.id === jobId) : undefined
+  const body =
+    action === 'skeptic'
+      ? { action, ideas: job ? [] : ideas.slice(0, 1).map(ideaIn), ...(job ? { job: jobIn(job) } : {}), painPoints: painPoints(s) }
+      : { action, ideas: ideas.slice(0, action === 'combine' ? 2 : 1).map(ideaIn), painPoints: painPoints(s) }
+  const r = await coach<{ idea?: BackendNewIdea; criticisms?: { challenge: string; response: string }[] }>(s, 'ideas/improve', body, ip)
+  if (r.criticisms) return { criticisms: r.criticisms }
+  const n = r.idea!
+  return {
+    idea: {
+      id: `im_${Math.random().toString(36).slice(2, 12)}`,
+      idea: n.title, description: n.oneLiner, problem: n.problem, solution: n.solution, audience: n.audience,
+      risk: n.risk, keywords: n.keywords.slice(0, 5), firstStep: n.firstStep,
+      humanEdge: { trust: 0, presence: 0, judgment: 0, local: 0, relationships: 0 }, // risk comes from the backend
+      origin: action === 'combine' ? 'combine' : 'zero-budget',
+    },
+  }
+}
+
+/** Three answers to "The problem I'd pitch to solve in my interview" for this job. */
+export async function planOptions(s: FASession, job: Job, ip?: string): Promise<PlanOption[]> {
+  const r = await coach<{ options: PlanOption[] }>(s, 'plan/options', { job: jobIn(job) }, ip)
+  return r.options.slice(0, 3)
+}
+
+/** The one-page day-one business plan for the interview. */
+export async function businessPlan(s: FASession, job: Job, company: string, chosen: PlanOption, ip?: string): Promise<BusinessPlan['plan']> {
+  return coach<BusinessPlan['plan']>(s, 'plan/generate', { job: jobIn(job), company, problem: chosen.problem, solution: chosen.solution }, ip)
 }

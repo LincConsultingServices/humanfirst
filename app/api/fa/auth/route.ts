@@ -6,8 +6,9 @@ import {
 } from '@/lib/fa/auth'
 import { emailConfigured, mapEmailHtml, sendMail } from '@/lib/fa/email'
 import { mapPdfBytes } from '@/lib/fa/pdf'
-import { fail, handle, json, rateLimited } from '@/lib/fa/http'
-import { findUserByEmail, get, put, track } from '@/lib/fa/store'
+import { clientIp } from '@/lib/fa/client-ip'
+import { fail, handle, json } from '@/lib/fa/http'
+import { findUserByEmail, get, put, track, overLimit } from '@/lib/fa/store'
 import type { User } from '@/lib/fa/types'
 
 export const dynamic = 'force-dynamic'
@@ -64,8 +65,8 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
-    const ip = req.headers.get('x-forwarded-for')?.split(',')[0] ?? 'local'
-    if (rateLimited(`auth:${ip}`, 30)) return fail('Too many attempts. Please wait and try again.', 429)
+    const ip = clientIp(req) ?? 'local'
+    if (await overLimit(`auth:${ip}`, 30)) return fail('Too many attempts. Please wait and try again.', 429)
     const body = Body.parse(await req.json())
 
     if (body.action === 'logout') {

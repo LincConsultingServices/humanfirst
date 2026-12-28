@@ -1,10 +1,11 @@
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { currentSession } from '@/lib/fa/auth'
+import { clientIp } from '@/lib/fa/client-ip'
 import { emailConfigured, mapEmailHtml, sendMail } from '@/lib/fa/email'
-import { fail, handle, json, rateLimited } from '@/lib/fa/http'
+import { fail, handle, json } from '@/lib/fa/http'
 import { mapPdfBytes } from '@/lib/fa/pdf'
-import { put, track } from '@/lib/fa/store'
+import { put, track, overLimit } from '@/lib/fa/store'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,7 +20,7 @@ export async function POST(req: NextRequest) {
     const body = Body.parse(await req.json())
     const s = await currentSession(false)
     if (!s || !s.ideas.length) return fail('Generate your Opportunity Map first.', 404)
-    if (rateLimited(`lead:${s.id}`, 10)) return fail('Too many requests. Please wait a few minutes.', 429)
+    if (await overLimit(`lead:${s.id}`, 10)) return fail('Too many requests. Please wait a few minutes.', 429)
     const first = !s.leadEmail
     s.leadEmail = body.email
     s.updatedAt = new Date().toISOString()
@@ -27,6 +28,9 @@ export async function POST(req: NextRequest) {
     if (first) await track('map_email_captured', { sessionId: s.id })
 
     if (!emailConfigured()) return json({ ok: true, emailed: false })
+    // This form takes any address without signing in, so its emails are limited per network and in total.
+    // The download itself still works. (An event or a school can share one network.)
+    if (await overLimit(`lead:ip:${clientIp(req) ?? 'local'}`, 100) || await overLimit('lead:all', 300)) return json({ ok: true, emailed: false })
     try {
       const profile = { fullName: body.name ?? '', email: body.email }
       const pdf = await mapPdfBytes(s, profile)

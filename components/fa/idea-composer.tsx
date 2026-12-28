@@ -69,9 +69,9 @@ export function IdeaComposer() {
   const pct = Math.min(1, text.trim().length / MIN)
   const C = 2 * Math.PI * 8
 
-  const icon = 'flex h-9 w-9 items-center justify-center rounded-lg text-gray-300 hover:bg-white/5 hover:text-[#D4A017]'
+  const icon = 'flex h-9 w-9 items-center justify-center rounded-lg text-fa-body hover:bg-fa-tint hover:text-fa-primary'
   return (
-    <div className="rounded-2xl border border-gray-700 bg-[#111] p-3 md:p-4 shadow-[0_0_0_1px_rgba(255,255,255,0.02)] focus-within:border-[#D4A017]">
+    <div className="rounded-2xl border border-fa-line bg-fa-surface p-3 md:p-4 shadow-[0_0_0_1px_rgba(255,255,255,0.02)] focus-within:border-fa-primary">
       <label htmlFor="fa-idea" className="sr-only">Describe your idea</label>
       <textarea
         id="fa-idea"
@@ -87,22 +87,22 @@ export function IdeaComposer() {
           }
         }}
         placeholder="Describe your idea…"
-        className="w-full resize-none bg-transparent px-2 pt-1 text-base text-white placeholder:text-gray-500 focus:outline-none"
+        className="w-full resize-none bg-transparent px-2 pt-1 text-base text-fa-ink placeholder:text-fa-faint focus:outline-none"
       />
       {showUrl && (
-        <div className="mx-2 mt-2 flex items-center gap-2 rounded-lg border border-gray-800 px-3 py-2">
-          <Link2 className="h-4 w-4 shrink-0 text-gray-400" aria-hidden />
+        <div className="mx-2 mt-2 flex items-center gap-2 rounded-lg border border-fa-tint2 px-3 py-2">
+          <Link2 className="h-4 w-4 shrink-0 text-fa-muted" aria-hidden />
           <input
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             placeholder="Website or link (optional) https://…"
             aria-label="Website or link for your idea"
-            className="w-full bg-transparent text-sm text-white placeholder:text-gray-500 focus:outline-none"
+            className="w-full bg-transparent text-sm text-fa-ink placeholder:text-fa-faint focus:outline-none"
           />
-          <button type="button" onClick={() => { setUrl(''); setShowUrl(false) }} aria-label="Remove link" className="text-gray-500 hover:text-white"><X className="h-4 w-4" /></button>
+          <button type="button" onClick={() => { setUrl(''); setShowUrl(false) }} aria-label="Remove link" className="text-fa-faint hover:text-fa-ink"><X className="h-4 w-4" /></button>
         </div>
       )}
-      {!urlOk && <p className="mx-2 mt-1 text-xs text-red-400">The link must start with https://</p>}
+      {!urlOk && <p className="mx-2 mt-1 text-xs text-fa-danger">The link must start with https://</p>}
       {showTags && (
         <div className="mx-2 mt-2 flex flex-wrap gap-2">
           {STARTERS.map((s) => (
@@ -110,7 +110,7 @@ export function IdeaComposer() {
               key={s}
               type="button"
               onClick={() => { setText(s); setShowTags(false); setTimeout(() => box.current?.focus(), 0) }}
-              className="rounded-full border border-gray-700 px-3 py-1 text-xs text-gray-300 hover:border-[#D4A017] hover:text-[#D4A017]"
+              className="rounded-full border border-fa-line px-3 py-1 text-xs text-fa-body hover:border-fa-primary hover:text-fa-primary"
             >
               {s.trim()}…
             </button>
@@ -122,11 +122,11 @@ export function IdeaComposer() {
         <button type="button" className={icon} onClick={() => setShowUrl(true)} aria-label="Add a website or link" title="Add a website or link"><Paperclip className="h-5 w-5" /></button>
         <div className="ml-auto flex items-center gap-1">
           <svg width="22" height="22" viewBox="0 0 22 22" className="mx-2" role="img" aria-label={ready ? 'Ready to send' : `Write at least ${MIN} characters`}>
-            <circle cx="11" cy="11" r="8" fill="none" stroke="#374151" strokeWidth="2.5" />
-            <circle cx="11" cy="11" r="8" fill="none" stroke={ready ? '#D4A017' : '#9CA3AF'} strokeWidth="2.5" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - pct)} transform="rotate(-90 11 11)" />
+            <circle cx="11" cy="11" r="8" fill="none" stroke="#B7C8D9" strokeWidth="2.5" />
+            <circle cx="11" cy="11" r="8" fill="none" stroke={ready ? '#4E5B8F' : '#6B7BAF'} strokeWidth="2.5" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - pct)} transform="rotate(-90 11 11)" />
           </svg>
           {canSpeak && (
-            <button type="button" className={`${icon} ${listening ? 'text-[#D4A017] animate-pulse' : ''}`} onClick={speak} aria-label={listening ? 'Stop voice typing' : 'Voice typing'} aria-pressed={listening} title="Voice typing">
+            <button type="button" className={`${icon} ${listening ? 'text-fa-primary animate-pulse' : ''}`} onClick={speak} aria-label={listening ? 'Stop voice typing' : 'Voice typing'} aria-pressed={listening} title="Voice typing">
               <Mic className="h-5 w-5" />
             </button>
           )}
@@ -135,7 +135,7 @@ export function IdeaComposer() {
             onClick={send}
             disabled={!ready || !urlOk}
             aria-label="Send to the idea advisor"
-            className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#D4A017] text-black transition-opacity hover:opacity-90 disabled:bg-gray-800 disabled:text-gray-500"
+            className="flex h-10 w-10 items-center justify-center rounded-lg bg-fa-primary text-white transition-opacity hover:opacity-90 disabled:bg-fa-tint2 disabled:text-fa-faint"
           >
             <ArrowUp className="h-5 w-5" />
           </button>

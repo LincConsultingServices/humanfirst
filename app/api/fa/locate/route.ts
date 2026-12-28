@@ -1,6 +1,8 @@
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
-import { fail, json, rateLimited } from '@/lib/fa/http'
+import { fail, json } from '@/lib/fa/http'
+import { clientIp } from '@/lib/fa/client-ip'
+import { overLimit } from '@/lib/fa/store'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,8 +18,8 @@ const cache = new Map<string, { city: string; state: string; country: string }>(
 export async function POST(req: NextRequest) {
   const parsed = Body.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return fail('Location was not readable. Please type your city and state.')
-  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local'
-  if (rateLimited(`locate:${ip}`, 20)) return fail('Too many location lookups. Please type your city and state.', 429)
+  const ip = clientIp(req) ?? 'local'
+  if (await overLimit(`locate:${ip}`, 20)) return fail('Too many location lookups. Please type your city and state.', 429)
 
   const lat = Math.round(parsed.data.lat * 100) / 100
   const lon = Math.round(parsed.data.lon * 100) / 100

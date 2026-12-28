@@ -19,8 +19,8 @@ export async function GET(req: NextRequest) {
       if (!s || s.userId !== user.id) return fail('Report not found.', 404)
       return json({ session: s, user: publicUser(user) })
     }
-    const sessions = (await list('sessions', (s) => s.userId === user.id)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-    const validations = (await list('validations', (v) => v.userId === user.id)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    const sessions = (await list('sessions', { userId: user.id })).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    const validations = (await list('validations', { userId: user.id })).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     return json({
       user: publicUser(user),
       sessions: sessions.map((s) => ({

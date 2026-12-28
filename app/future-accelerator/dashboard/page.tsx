@@ -89,7 +89,7 @@ export default function DashboardPage() {
   }
 
   return (
-    <main className="bg-black text-white min-h-screen">
+    <main className="fa-theme bg-fa-page text-fa-ink min-h-screen">
       <Header />
       <section className="px-4 md:px-6 py-16 md:py-20">
         <div className="max-w-6xl mx-auto">
@@ -105,7 +105,7 @@ export default function DashboardPage() {
           {data?.user && (
             <div className="space-y-12">
               <div className="flex flex-wrap items-center justify-between gap-4">
-                <p className="text-gray-300">Signed in as <span className="text-white font-bold">{data.user.profile.fullName}</span> ({data.user.email})</p>
+                <p className="text-fa-body">Signed in as <span className="text-fa-ink font-bold">{data.user.profile.fullName}</span> ({data.user.email})</p>
                 <div className="flex gap-3">
                   <Link href="/future-accelerator" className={ui.btnSm}>CONTINUE MY JOURNEY</Link>
                   <button onClick={logout} className={ui.btnGhost}>Log out</button>
@@ -118,10 +118,10 @@ export default function DashboardPage() {
                   <div className="grid gap-4 md:grid-cols-2">
                     {data.sessions.map((s) => (
                       <div key={s.id} className={`${ui.card} p-6`}>
-                        <p className="text-xs text-gray-500 mb-2">Updated {date(s.updatedAt)} · {s.path ? s.path.toUpperCase() : '—'} · {s.hasMap ? 'Map ready' : 'In progress'}</p>
-                        {s.advantage && <p className="text-white font-bold mb-3">{s.advantage}</p>}
-                        {s.topIdea && <p className="text-sm text-gray-400">Business ideas, starting with: <span className="text-gray-200">{s.topIdea}</span></p>}
-                        {s.topJob && <p className="text-sm text-gray-400">Job titles, starting with: <span className="text-gray-200">{s.topJob}</span></p>}
+                        <p className="text-xs text-fa-faint mb-2">Updated {date(s.updatedAt)} · {s.path ? s.path.toUpperCase() : '—'} · {s.hasMap ? 'Map ready' : 'In progress'}</p>
+                        {s.advantage && <p className="text-fa-ink font-bold mb-3">{s.advantage}</p>}
+                        {s.topIdea && <p className="text-sm text-fa-muted">Business ideas, starting with: <span className="text-fa-body">{s.topIdea}</span></p>}
+                        {s.topJob && <p className="text-sm text-fa-muted">Job titles, starting with: <span className="text-fa-body">{s.topJob}</span></p>}
                         <div className="mb-5" />
                         <div className="flex flex-wrap gap-2">
                           {s.hasMap ? (
@@ -134,12 +134,12 @@ export default function DashboardPage() {
                             <a href={`/api/fa/session?open=${s.id}`} onClick={async (e) => { e.preventDefault(); await api(`/api/fa/session?open=${s.id}`); location.href = '/future-accelerator' }} className={ui.btnSm}>RESUME</a>
                           )}
                         </div>
-                        {emailMsg[s.id] && <p className="mt-2 text-xs text-gray-300" aria-live="polite">{emailMsg[s.id]}</p>}
+                        {emailMsg[s.id] && <p className="mt-2 text-xs text-fa-body" aria-live="polite">{emailMsg[s.id]}</p>}
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <p className="text-gray-400">No maps yet. <Link href="/future-accelerator" className={ui.link}>Start your Future Accelerator →</Link></p>
+                  <p className="text-fa-muted">No maps yet. <Link href="/future-accelerator" className={ui.link}>Start your Future Accelerator →</Link></p>
                 )}
               </div>
 
@@ -149,15 +149,15 @@ export default function DashboardPage() {
                   <div className="grid gap-4 md:grid-cols-2">
                     {plans.map((p) => (
                       <div key={p.id} className={`${ui.card} p-6`}>
-                        <p className="text-xs text-gray-500 mb-2">Created {date(p.createdAt)}</p>
-                        <p className="text-white font-bold mb-1">{p.jobTitle}</p>
-                        <p className="text-sm text-gray-400 mb-5">{p.company}</p>
+                        <p className="text-xs text-fa-faint mb-2">Created {date(p.createdAt)}</p>
+                        <p className="text-fa-ink font-bold mb-1">{p.jobTitle}</p>
+                        <p className="text-sm text-fa-muted mb-5">{p.company}</p>
                         <Link href={`/future-accelerator/plan?id=${p.id}`} className={ui.btnSm}>OPEN</Link>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <p className="text-gray-400">No business plans yet. Pick a job title on your <Link href="/future-accelerator" className={ui.link}>Opportunity Map</Link> and click &quot;Create business plan&quot;.</p>
+                  <p className="text-fa-muted">No business plans yet. Pick a job title on your <Link href="/future-accelerator" className={ui.link}>Opportunity Map</Link> and click &quot;Create business plan&quot;.</p>
                 )}
               </div>
 
@@ -167,24 +167,24 @@ export default function DashboardPage() {
                   <div className="grid gap-4 md:grid-cols-2">
                     {data.validations.map((v) => (
                       <div key={v.id} className={`${ui.card} p-6`}>
-                        <p className="text-xs text-gray-500 mb-2">Updated {date(v.updatedAt)} · {v.versions} version{v.versions === 1 ? '' : 's'}</p>
-                        <p className="text-white font-bold mb-3">{v.title}</p>
+                        <p className="text-xs text-fa-faint mb-2">Updated {date(v.updatedAt)} · {v.versions} version{v.versions === 1 ? '' : 's'}</p>
+                        <p className="text-fa-ink font-bold mb-3">{v.title}</p>
                         {v.last ? (
                           <span className={`inline-block rounded px-2 py-1 text-xs font-bold ${recClass(v.last.recommendation)}`}>{v.last.total}/100 · {v.last.recommendation}</span>
                         ) : (
-                          <span className="text-xs text-gray-400">Conversation in progress</span>
+                          <span className="text-xs text-fa-muted">Conversation in progress</span>
                         )}
                         <div className="mt-5 flex flex-wrap gap-2">
                           {v.last && <button onClick={() => downloadValidation(v.id)} className={ui.btnSm}>DOWNLOAD PDF</button>}
                           {v.last && <button onClick={() => emailValidation(v.id)} disabled={emailMsg[v.id] === 'Sending…'} className={ui.btnOutlineSm}>EMAIL ME THE PDF</button>}
                           <Link href={`/future-accelerator/validator?id=${v.id}`} className={ui.btnGhost}>Open</Link>
                         </div>
-                        {emailMsg[v.id] && <p className="mt-2 text-xs text-gray-300" aria-live="polite">{emailMsg[v.id]}</p>}
+                        {emailMsg[v.id] && <p className="mt-2 text-xs text-fa-body" aria-live="polite">{emailMsg[v.id]}</p>}
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <p className="text-gray-400">No validations yet. <Link href="/future-accelerator/validator" className={ui.link}>Validate a business idea →</Link></p>
+                  <p className="text-fa-muted">No validations yet. <Link href="/future-accelerator/validator" className={ui.link}>Validate a business idea →</Link></p>
                 )}
               </div>
             </div>

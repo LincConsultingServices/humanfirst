@@ -48,7 +48,7 @@ function MapContent() {
   if (!s.topIdeas.length) {
     return (
       <div className={`${ui.card} p-8`}>
-        <p className="text-white font-bold mb-4">You don&apos;t have a Career Accelerator Map yet.</p>
+        <p className="text-fa-ink font-bold mb-4">You don&apos;t have a Career Accelerator Map yet.</p>
         <Link href="/future-accelerator" className={ui.btn}>CONTINUE MY FUTURE ACCELERATOR</Link>
       </div>
     )
@@ -61,7 +61,7 @@ function MapContent() {
         <button className={ui.btn} onClick={download} disabled={saving}>{saving ? 'PREPARING PDF…' : 'DOWNLOAD PDF'}</button>
         <Link href="/future-accelerator" className={ui.btnOutline}>VALIDATE AN IDEA OR GENERATE A PORTFOLIO</Link>
       </div>
-      <GapsTable rows={gapRows(s)} />
+      <GapsTable rows={gapRows(s)} title="My top 3 problems" />
       <FounderTable ideas={ideasOf(s)} title="FOUNDER PATH · MY TOP BUSINESS IDEAS" />
       <HiredTable jobs={jobsOf(s)} title="HIRED PATH · MY TOP JOB TITLES" />
       <CareerMapView s={s} name={user?.profile.fullName} idea={idea1} job={job1} />
@@ -72,7 +72,7 @@ function MapContent() {
 
 export default function MapPage() {
   return (
-    <main className="bg-black text-white min-h-screen">
+    <main className="fa-theme bg-fa-page text-fa-ink min-h-screen">
       <Header />
       <section className="px-4 md:px-6 py-12 md:py-16">
         <div className="max-w-6xl mx-auto">
