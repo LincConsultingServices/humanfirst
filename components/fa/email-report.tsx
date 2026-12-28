@@ -35,7 +35,7 @@ export function EmailReportButton({ validationId, version, label = 'EMAIL ME THE
   return (
     <>
       <button className={className} disabled={note === 'Sending…'} onClick={send}>{label}</button>
-      {note && <p className="basis-full text-sm text-gray-300" aria-live="polite">{note}</p>}
+      {note && <p className="basis-full text-sm text-fa-body" aria-live="polite">{note}</p>}
       {needLogin && (
         <div className="basis-full">
           <AuthForms

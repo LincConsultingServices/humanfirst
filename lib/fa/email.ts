@@ -2,6 +2,7 @@
 import nodemailer from 'nodemailer'
 import { BOOKING_URL, scoreVerdict, warRoomUrl } from './quick'
 import type { BusinessPlan, FASession, Validation } from './types'
+import { overLimit } from './store'
 
 // Two ways to send (see docs/EMAIL_SETUP.md):
 //  A. Gmail API via Google Cloud OAuth: GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN, EMAIL_USER
@@ -101,7 +102,7 @@ ${label('FOR MY RESUME')}<p style="margin:0 0 4px;font-weight:bold">${esc(x.resu
 <ul style="margin:0 0 16px;padding-left:20px">${x.resumeBullets.map((b) => `<li>${esc(b)}</li>`).join('')}</ul>
 <p style="margin:16px 0 0">${btn(`${siteUrl()}/future-accelerator/plan?id=${encodeURIComponent(p.id)}`, 'OPEN MY BUSINESS PLAN')}</p>
 <div style="margin-top:28px;padding:20px;border:1px solid #e5e5e5;border-radius:8px">
-  <div style="color:#9a7410;font-size:12px;letter-spacing:2px;font-weight:bold">PRACTISE YOUR INTERVIEW WITH KK</div>
+  <div style="color:#9a7410;font-size:12px;letter-spacing:2px;font-weight:bold">PRACTICE YOUR INTERVIEW WITH KK</div>
   <p style="color:#111;font-size:14px;line-height:1.6;margin:8px 0 16px">Want feedback on your plan before the interview? Book a free 30-minute call with KK.</p>
   ${btn(BOOKING_URL, 'BOOK A MEETING WITH KK', false)}
   <p style="color:#888;font-size:12px;margin:12px 0 0">Or open: ${esc(BOOKING_URL)}</p>
@@ -131,7 +132,13 @@ ${nextStepsHtml(warRoomUrl(v.id, last.title, 'email'), last.title)}
 </div></div></body></html>`
 }
 
-export async function sendMail(to: string, subject: string, html: string, attachments: Attachment[] = []) {
+/** One address gets at most this many emails a day, so nobody can use the site to flood someone's inbox. */
+const PER_ADDRESS_A_DAY = 8
+
+export async function sendMail(to: string, subject: string, html: string, attachments: Attachment[] = [], opts: { internal?: boolean } = {}) {
+  if (!opts.internal && emailConfigured() && await overLimit(`mail:to:${to.trim().toLowerCase()}`, PER_ADDRESS_A_DAY, 86_400_000)) {
+    return { sent: false as const, reason: 'This address has already received several emails today. Please try again tomorrow.' }
+  }
   if (!emailConfigured()) return { sent: false, reason: 'Email is not configured on this server yet.' }
   await transport().sendMail({ from: process.env.EMAIL_FROM || process.env.EMAIL_USER, to, subject, html, attachments })
   return { sent: true as const }

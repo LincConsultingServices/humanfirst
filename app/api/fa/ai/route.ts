@@ -1,10 +1,11 @@
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
 import { currentSession, newId } from '@/lib/fa/auth'
-import { aiMode, fail, handle, json, rateLimited } from '@/lib/fa/http'
-import { improve, marketGaps, opportunities, unfairAdvantage, unlockQuestions } from '@/lib/fa/prompts'
+import { aiMode, fail, handle, json } from '@/lib/fa/http'
+import * as backend from '@/lib/fa/backend-journey'
+import { clientIp } from '@/lib/fa/client-ip'
 import { safestFirst } from '@/lib/fa/quick'
-import { put, track } from '@/lib/fa/store'
+import { put, track, overLimit } from '@/lib/fa/store'
 import type { CareerMap, FASession, Idea, Job, PitchDoc } from '@/lib/fa/types'
 
 export const dynamic = 'force-dynamic'
@@ -37,7 +38,8 @@ const Body = z.discriminatedUnion('task', [
 /** MY CAREER ACCELERATOR MAP: the playbook's page, filled from the visitor's own picks (no AI needed). */
 function buildMap(s: FASession, idea: Idea, job: Job): CareerMap {
   const pain = s.gaps.find((g) => g.id === s.selectedGaps[0])
-  const advantage = (s.unfairAdvantage?.statement ?? '').replace(/^my unfair advantage is (that )?/i, '').replace(/\.$/, '')
+  // "My unfair advantage is X, because Y." → X for the first line of the pitch, Y for "I can build it because…"
+  const [advantage, ...why] = (s.unfairAdvantage?.statement ?? '').replace(/^my unfair advantage is (that )?/i, '').replace(/\.$/, '').split(/,? because /i)
   const company = job.targetCompanies[0] ?? 'a company near me'
   return {
     generatedAt: new Date().toISOString(),
@@ -50,8 +52,8 @@ function buildMap(s: FASession, idea: Idea, job: Job): CareerMap {
       advantage,
       problem: (pain?.problem ?? idea.problem).replace(/\.$/, ''),
       solution: idea.solution.replace(/\.$/, ''),
-      onlyBecause: s.unfairAdvantage?.explanation || advantage,
-      founderLine: `If I launch this, my first step this week with $0 is ${idea.firstStep.replace(/\.$/, '').replace(/^\w/, (c) => c.toLowerCase())}.`,
+      onlyBecause: why.join(' because ') || undefined,
+      founderLine: `If I launch this, my first step this week with $0 is to ${idea.firstStep.replace(/\.$/, '').replace(/^\w/, (c) => c.toLowerCase())}.`,
       ceoLine: `If I apply as a ${job.title} at ${company}, this is the problem I'll solve starting on day one: ${(pain?.problem ?? job.solution).replace(/\.$/, '').replace(/^\w/, (c) => c.toLowerCase())}.`,
     },
   }
@@ -95,8 +97,11 @@ export async function POST(req: NextRequest) {
     const body = Body.parse(await req.json())
     const s = await currentSession(true)
     if (!s) return fail('Could not start your session. Please reload the page.', 500)
-    if (rateLimited(s.id, 60)) return fail('Too many requests. Please wait a few minutes.', 429)
+    if (await overLimit(s.id, 60)) return fail('Too many requests. Please wait a few minutes.', 429)
     const now = new Date().toISOString()
+    // Every AI step runs on the Human First Backend; the session and screens stay on the website.
+    backend.requireBackend()
+    const ip = clientIp(req)
     s.aiMode = aiMode()
 
     if (body.task === 'unlock') {
@@ -104,7 +109,7 @@ export async function POST(req: NextRequest) {
       s.quick = { path: 'unsure', fiveU: body.fiveU, location: s.location ?? { city: '', state: '', country: '' } }
       s.path = 'unsure'
       resetFrom(s, 'unlock')
-      s.uaQuestions = await unlockQuestions(s.quick)
+      s.uaQuestions = await backend.unlockQuestions(s, ip)
       s.uaAnswers = s.uaQuestions.map(() => null)
       s.stage = 'ua'
       if (firstTime) await track('five_us_completed', { sessionId: s.id })
@@ -112,7 +117,7 @@ export async function POST(req: NextRequest) {
       if (!s.quick?.fiveU || s.uaQuestions.length < 5) return fail("Please answer your 5 U's first.")
       s.uaAnswers = body.answers.map((a) => a || null)
       resetFrom(s, 'advantage')
-      const ua = await unfairAdvantage(s)
+      const ua = await backend.unfairAdvantage(s, ip)
       s.unfairAdvantage = { statement: ua.statement, explanation: ua.explanation, confirmed: true }
       s.stage = 'uaConfirm'
       await track('unfair_advantage_generated', { sessionId: s.id })
@@ -121,7 +126,10 @@ export async function POST(req: NextRequest) {
       s.location = body.location
       s.quick.location = body.location
       resetFrom(s, 'gaps')
-      s.gaps = await marketGaps(s)
+      s.limitations = undefined
+      const r = await backend.marketGaps(s, body.location, ip)
+      s.gaps = r.gaps
+      s.backendIdeas = r.ideas
       s.stage = 'gaps'
     } else if (body.task === 'opportunities') {
       if (!s.gaps.length) return fail('Please find your market gaps first.')
@@ -133,7 +141,8 @@ export async function POST(req: NextRequest) {
       if (picked.length !== 3) return fail('Please pick (or write) exactly 3 pain points.')
       s.selectedGaps = picked
       resetFrom(s, 'opportunities')
-      const r = await opportunities(s)
+      const r = await backend.opportunities(s, s.location ?? s.quick!.location, ip)
+      s.limitations = 'notice' in r && r.notice ? [r.notice] : undefined
       if (!r.ideas.length || !r.jobs.length) return fail('No ideas came back. Please try again.', 502)
       s.ideas = r.ideas
       s.jobs = r.jobs
@@ -144,7 +153,7 @@ export async function POST(req: NextRequest) {
       if (!s.ideas.length) return fail('Please generate your ideas first.')
       const need = body.action === 'combine' ? 2 : body.action === 'skeptic' && body.jobId ? 0 : 1
       if (body.ideaIds.length < need) return fail(body.action === 'combine' ? 'Pick two ideas to combine.' : 'Pick an idea first.')
-      const r = await improve(s, body.action, body.ideaIds, body.jobId)
+      const r = await backend.improve(s, body.action, body.ideaIds, body.jobId, ip)
       if (r.idea) s.ideas = safestFirst([...s.ideas, r.idea])
       s.refinements.push({
         id: newId('r_').slice(0, 20), action: body.action, targetIds: body.jobId ? [body.jobId] : body.ideaIds, targetKind: body.jobId ? 'job' : 'idea',
