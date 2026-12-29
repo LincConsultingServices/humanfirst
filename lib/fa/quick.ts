@@ -17,7 +17,7 @@ export const FIVE_U: { key: keyof FiveU; u: string; name: string; icon: string; 
     hint: 'From school, college, courses, a job, a sport, church, a club, a certificate.',
     example: 'e.g. Excel, coding basics, first aid, customer service, Spanish, teamwork from soccer' },
   { key: 'survived', u: 'U4', name: 'SURVIVED', icon: '👁️ EYES', question: 'WHAT PAIN AND BATTLES YOU SURVIVED?',
-    hint: "A hard thing you went through, a problem that hurt you, what it forced you to learn. Write only what you're comfortable sharing.",
+    hint: "A hard thing you went through, a problem that hurt you, what it forced you to learn.",
     example: "e.g. moving countries, being bullied, a parent's illness, failing a class, money stress at home", optional: true },
   { key: 'walked', u: 'U5', name: 'WALKED', icon: '👟 FEET', question: 'WHAT IS YOUR JOURNEY?',
     hint: 'Everything that shaped you: the problems you solved alone, hard times you came through, how you learn, think, move or feel (including any disability, trauma or health condition), and the communities you know from the inside. Share only what feels comfortable.',

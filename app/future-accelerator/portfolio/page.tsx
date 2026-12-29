@@ -1,16 +1,16 @@
 'use client'
 
 import Link from 'next/link'
-import { Suspense, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { Briefcase, Download } from 'lucide-react'
-import { Header } from '@/components/header'
-import { Footer } from '@/components/footer'
+import { PhasePage } from '@/components/fa/phase-page'
 import { api, trackEvent } from '@/components/fa/client'
 import { AuthForms, type PublicUser } from '@/components/fa/auth-forms'
 import { DemoBadge, ErrorNote, Spinner } from '@/components/fa/parts'
 import { PB } from '@/components/fa/opportunity-map'
 import { BOOKING_URL } from '@/lib/fa/quick'
+import { Topics } from '@/components/fa/topics'
 import { downloadAtsPdf, type AtsContact } from '@/lib/fa/pdf'
 import { ui } from '@/lib/fa/ui'
 import type { Portfolio } from '@/lib/fa/types'
@@ -120,13 +120,13 @@ function PortfolioView({ p: initial, user }: { p: Portfolio; user: PublicUser })
   const download = () =>
     downloadAtsPdf(p, c).then(() => trackEvent('pdf_downloaded', { kind: 'ats_portfolio' })).catch((e) => setNote((e as Error).message))
   return (
-    <div className="max-w-4xl grid gap-6">
+    <div className="grid gap-6">
       <div>
         <div className="flex flex-wrap items-center gap-3 mb-4">
           <p className={ui.eyebrow}>💼 HIRED PATH · MY ATS PORTFOLIO</p>
           <DemoBadge mode={p.aiMode} />
         </div>
-        <h1 className="flex items-center gap-3 text-3xl md:text-5xl font-black leading-[0.95] mb-3"><Briefcase className="h-9 w-9 shrink-0" aria-hidden /> {p.jobTitle.toUpperCase()}</h1>
+        <h1 className="flex items-center gap-3 text-3xl md:text-5xl font-black leading-[0.95] mb-3"><Briefcase className="h-9 w-9 shrink-0" aria-hidden /> {p.jobTitle}</h1>
         <div className="mt-2 h-[3px] w-full" style={{ backgroundColor: PB.founder }} />
       </div>
       <div className="flex flex-wrap items-center gap-3">
@@ -134,15 +134,15 @@ function PortfolioView({ p: initial, user }: { p: Portfolio; user: PublicUser })
       </div>
       {note && <ErrorNote error={note} />}
 
-      <AtsDocument p={p} c={c} />
-
-      <div className="pt-2">
-        <p className={ui.eyebrowSm}>YOUR COACHING NOTES (NOT PART OF THE ATS PORTFOLIO)</p>
-      </div>
+      <Topics topics={[
+        { label: 'Portfolio', body: <AtsDocument p={p} c={c} /> },
+        { label: 'Why me', body: (
       <div className={block}>
         {head('MY UNFAIR ADVANTAGE FOR THIS JOB')}
         <ul className="list-disc pl-5 space-y-1 text-sm">{p.advantagePoints.map((x) => <li key={x}>{x}</li>)}</ul>
       </div>
+        ) },
+        { label: 'Projects to build', body: (
       <div className={block}>
         {head('HOW TO BUILD MY PORTFOLIO PROJECTS')}
         <div className="grid gap-5">
@@ -156,22 +156,27 @@ function PortfolioView({ p: initial, user }: { p: Portfolio; user: PublicUser })
           ))}
         </div>
       </div>
-      <div className="grid gap-6 md:grid-cols-2">
+        ) },
+        { label: 'More jobs', body: (
         <div className={block}>
           {head('MORE JOBS TO LOOK AT')}
           <ul className="space-y-2 text-sm">{p.moreJobs.map((j) => <li key={j.title}><span className="font-bold">{j.title}</span> · {j.why}</li>)}</ul>
         </div>
+        ) },
+        { label: 'Skills to add', body: (
         <div className={block}>
           {head('SKILLS & CERTIFICATES TO ADD')}
           <ul className="list-disc pl-5 space-y-1 text-sm">{p.skillsToBuild.map((x) => <li key={x}>{x}</li>)}</ul>
         </div>
-      </div>
+        ) },
+        { label: '30-day plan', body: (
       <div className={block}>
         {head('MY 30-DAY PORTFOLIO PLAN')}
         <ul className="list-disc pl-5 space-y-1 text-sm">{p.thirtyDayPlan.map((x) => <li key={x}>{x}</li>)}</ul>
       </div>
+        ) },
+      ]} />
       <div className="flex flex-wrap gap-3">
-        <button className={ui.btn} onClick={download}>DOWNLOAD ATS PORTFOLIO (PDF)</button>
         <a href={BOOKING_URL} target="_blank" rel="noopener noreferrer" className={ui.btnOutline} onClick={() => trackEvent('booking_clicked', { from: 'portfolio' })}>REVIEW IT WITH KK</a>
         <Link href="/future-accelerator" className={ui.btnGhost}>Back to my Opportunity Map</Link>
       </div>
@@ -213,14 +218,14 @@ function PortfolioRouter() {
   if (user === undefined) return <Spinner label="Loading…" />
   if (!user) {
     return (
-      <div className="max-w-3xl">
+      <div className="m-auto w-full max-w-3xl">
         <AuthForms compact saveLabel="" heading="Sign in to generate your portfolio" sub="Create a free account (or log in). Your portfolios are saved to your account." onDone={(r) => setUser(r.user)} />
       </div>
     )
   }
   if (!id && !jobId) {
     return (
-      <div className={`${ui.card} p-8 max-w-3xl`}>
+      <div className={`${ui.card} m-auto w-full p-8 max-w-3xl`}>
         <p className="text-fa-ink font-bold mb-4">Choose a job title on your Opportunity Map first.</p>
         <Link href="/future-accelerator" className={ui.btn}>GO TO MY OPPORTUNITY MAP</Link>
       </div>
@@ -233,16 +238,8 @@ function PortfolioRouter() {
 
 export default function PortfolioPage() {
   return (
-    <main className="fa-theme bg-fa-page text-fa-ink min-h-screen">
-      <Header />
-      <section className="px-4 md:px-6 py-16 md:py-20">
-        <div className="max-w-6xl mx-auto">
-          <Suspense fallback={<Spinner />}>
-            <PortfolioRouter />
-          </Suspense>
-        </div>
-      </section>
-      <Footer />
-    </main>
+    <PhasePage title="MY PORTFOLIO">
+      <PortfolioRouter />
+    </PhasePage>
   )
 }

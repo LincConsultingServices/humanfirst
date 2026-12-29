@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { Header } from '@/components/header'
+import { faFont } from '@/components/fa/font'
 import { api } from '@/components/fa/client'
 import { ErrorNote, Spinner } from '@/components/fa/parts'
 import { ui } from '@/lib/fa/ui'
@@ -42,8 +43,8 @@ export default function AdminPage() {
   }
 
   return (
-    <main className="fa-theme bg-fa-page text-fa-ink min-h-screen">
-      <Header />
+    <main className={`${faFont} fa-theme bg-fa-page text-fa-ink min-h-screen`}>
+      <Header light />
       <section className="px-4 md:px-6 py-16">
         <div className="max-w-7xl mx-auto">
           <p className={`${ui.eyebrow} mb-4`}>HUMANFIRST — ADMIN</p>

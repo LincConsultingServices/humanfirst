@@ -1,10 +1,10 @@
 'use client'
 
 import Link from 'next/link'
-import { Suspense, useEffect, useState } from 'react'
+import { shortSources } from '@/lib/fa/cite'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { Header } from '@/components/header'
-import { Footer } from '@/components/footer'
+import { PhasePage } from '@/components/fa/phase-page'
 import { api, trackEvent } from '@/components/fa/client'
 import { ErrorNote, Spinner } from '@/components/fa/parts'
 import { PrintStyles } from '@/components/fa/print-styles'
@@ -41,7 +41,7 @@ function Content() {
   if (error) return <ErrorNote error={error} />
   if (!v) return <Spinner label="Loading report…" />
   if (!version) return <p className="text-fa-body">This idea has no validation report yet. <Link className={ui.link} href={`/future-accelerator/validator?id=${v.id}`}>Go back</Link></p>
-  const r = version.report
+  const r = shortSources(version.report)
   const header = (print: boolean) => (
     <div className={print ? 'mb-6 border-b-4 border-[#D4A017] pb-4' : 'mb-8'}>
       <p className={print ? 'text-xs tracking-[0.2em] text-[#9a7410] font-bold' : ui.eyebrow}>HUMANFIRST — BUSINESS IDEA VALIDATION REPORT</p>
@@ -83,15 +83,9 @@ function Content() {
 
 export default function ValidationReportPage() {
   return (
-    <main className="fa-theme bg-fa-page text-fa-ink min-h-screen">
+    <PhasePage title="VALIDATION REPORT">
       <PrintStyles />
-      <Header />
-      <section className="px-4 md:px-6 py-12 md:py-16">
-        <div className="max-w-5xl mx-auto">
-          <Suspense fallback={<Spinner />}><Content /></Suspense>
-        </div>
-      </section>
-      <Footer />
-    </main>
+      <Content />
+    </PhasePage>
   )
 }

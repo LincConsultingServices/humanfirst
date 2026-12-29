@@ -14,6 +14,7 @@ import { Modal } from './modal'
 import { CareerMapView, FounderTable, GapsTable, HiredTable, PB, StationThreeHeader, WhatsNext, gapRows, ideasOf, jobsOf } from './opportunity-map'
 import { DemoBadge, ErrorNote } from './parts'
 import { Roadmap, RoadmapToggle, type RoadItem } from './roadmap'
+import { backButtonClass, rememberSection, takeSection } from './phase-page'
 
 export const DISMISS_KEY = 'hf_fa_launcher_dismissed'
 const DRAFT_KEY = 'hf_fa_draft_v3'
@@ -105,6 +106,10 @@ export function Accelerator({ mode = 'page', onExit }: { mode?: 'page' | 'overla
         setAiMode(r.aiMode)
         const next = screenFor(r.session)
         if (next) setScreen(next)
+        // BACK from validating, the portfolio or the business plan returns to the section it was opened from.
+        const cameFrom = takeSection()
+        if (cameFrom?.screen === 'paths' && r.session?.ideas.length) { setScreen('paths'); setPart(cameFrom.part) }
+        if (cameFrom?.screen === 'map' && next === 'map') setPart(cameFrom.part)
         if (next === 'unlock') setQStep(Math.max(0, r.session!.uaAnswers.findIndex((a) => !a)))
       })
       .catch(() => {})
@@ -188,18 +193,21 @@ export function Accelerator({ mode = 'page', onExit }: { mode?: 'page' | 'overla
   const validate = (idea: Idea) => {
     trackEvent('validator_opened', { from: 'map', idea: idea.idea })
     signedIn('Sign in to validate your idea', `Create a free account (or log in) to validate "${idea.idea}". You'll get a validation report PDF with an explanation, suggestions and what you need to start.`, () => {
+      rememberSection(screen, part)
       location.href = `/future-accelerator/validator?idea=${encodeURIComponent(idea.id)}&auto=1`
     })
   }
   const makePortfolio = (job: Job) => {
     trackEvent('plan_opened', { from: 'portfolio', job: job.title })
     signedIn('Sign in to generate your portfolio', `Create a free account (or log in) to generate a portfolio PDF for "${job.title}": your unfair advantage, more jobs to look at and 3 portfolio projects.`, () => {
+      rememberSection(screen, part)
       location.href = `/future-accelerator/portfolio?job=${encodeURIComponent(job.id)}`
     })
   }
   const makePlan = (job: Job) => {
     trackEvent('plan_opened', { from: 'plan', job: job.title })
     signedIn('Sign in to create your business plan', `Create a free account (or log in) to build a business plan for "${job.title}" that you can add to your resume.`, () => {
+      rememberSection(screen, part)
       location.href = `/future-accelerator/plan?job=${encodeURIComponent(job.id)}`
     })
   }
@@ -274,8 +282,9 @@ export function Accelerator({ mode = 'page', onExit }: { mode?: 'page' | 'overla
   })()
   const topBack: (() => void) | undefined =
     screen === 'working' ? undefined
-    : screen === 'fiveU' ? (uStep > 0 ? () => setUStep(uStep - 1) : undefined)
+    : screen === 'fiveU' ? (uStep > 0 ? () => setUStep(uStep - 1) : () => setExitOpen(true)) // question 1: BACK leaves, after asking
     : screen === 'unlock' && qStep > 0 ? () => setQStep(qStep - 1)
+    : screen === 'check' ? () => openFiveU(FIVE_U.length - 1)
     : part > 0 ? () => goPart(part - 1)
     : prevSection
 
@@ -287,19 +296,19 @@ export function Accelerator({ mode = 'page', onExit }: { mode?: 'page' | 'overla
   const opening = screen === 'fiveU' && uStep === 0
   return (
     <div ref={top} className="h-full overflow-y-auto text-fa-ink">
-      <div className={`mx-auto w-full max-w-7xl px-4 md:px-6 py-6 md:py-10 ${showRoad ? 'md:grid md:grid-cols-[250px_minmax(0,1fr)] md:gap-10' : ''}`}>
+      <div className={`flex min-h-full w-full flex-col px-4 md:px-8 pb-3 ${showRoad ? 'md:grid md:grid-cols-[250px_minmax(0,1fr)] md:gap-8' : ''}`}>
         <Roadmap items={roadmap} open={roadOpen} onClose={() => setRoad(false)} phoneOpen={phoneRoad} onPhoneClose={closePhoneRoad} />
-        <div className={`min-w-0 ${['paths', 'winners', 'map', 'gaps'].includes(screen) ? '' : showRoad ? 'max-w-3xl' : 'mx-auto max-w-3xl'}`}>
-          <div className="mb-6 flex items-center justify-end gap-3 md:gap-4">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="sticky top-0 z-20 -mx-4 mb-2 flex items-center px-4 py-2 bg-fa-tint2/95 backdrop-blur-xl md:-mx-2 md:px-2 md:rounded-b-xl justify-end gap-3 md:gap-4">
             <div className="mr-auto flex items-center gap-2">
               <RoadmapToggle open={phoneRoad} onClick={() => setPhoneRoad(true)} className="md:hidden" />
               {!roadOpen && <RoadmapToggle open={false} onClick={() => setRoad(true)} className="hidden md:inline-flex" />}
-              {topBack && !survey && (
+              {topBack && (
                 <button
                   type="button"
                   onClick={topBack}
                   aria-label="Back"
-                  className="inline-flex h-9 items-center gap-2 rounded border border-fa-line px-3 md:px-4 text-sm font-bold tracking-wider text-fa-ink transition-colors hover:border-fa-primary hover:text-fa-primary"
+                  className={backButtonClass}
                 >
                   <ArrowLeft className="h-4 w-4" aria-hidden /> BACK
                 </button>
@@ -313,13 +322,13 @@ export function Accelerator({ mode = 'page', onExit }: { mode?: 'page' | 'overla
             <button
               type="button"
               onClick={() => setExitOpen(true)}
-              className="inline-flex items-center gap-2 rounded border border-fa-line px-4 py-2 text-sm font-medium text-fa-ink transition-colors hover:border-fa-primary hover:text-fa-primary"
+              className="inline-flex items-center gap-2 rounded border border-fa-line bg-fa-surface/60 px-4 py-2 text-sm font-medium text-fa-ink transition-colors hover:border-fa-primary hover:text-fa-primary"
             >
               <LogOut className="h-4 w-4" aria-hidden /> Exit
             </button>
           </div>
 
-          <div key={screen} className={dir === 'back' ? 'fa-enter-back' : 'fa-enter-forward'}>
+          <div key={screen} className={`flex flex-1 flex-col ${!['fiveU', 'check', 'unlock', 'advantage', 'working'].includes(screen) ? '' : 'mx-auto w-full max-w-5xl'} ${survey || screen === 'working' ? 'justify-center' : ''} ${dir === 'back' ? 'fa-enter-back' : 'fa-enter-forward'}`}>
           {screen === 'fiveU' && (
             <FiveUScreen draft={draft} setDraft={setDraft} step={uStep} setStep={setUStep} onStart={markStarted} onDone={() => go('check')} onBack={topBack} />
           )}
@@ -452,15 +461,15 @@ function StepNav({ screen, items, part, setPart }: { screen: Screen; items: Road
   const nextOpen = !!next && next.status !== 'locked'
   const name = (x: { label: string }) => x.label.replace(/^(Step|Station) \d+ · /, '')
   return (
-    <nav className="mt-12 border-t border-fa-tint2 pt-6" aria-label="Move between sections">
+    <nav className="mt-auto pt-4" aria-label="Move between sections">
       <div className="mb-4 flex items-center gap-1.5" aria-hidden>
         {ORDER.map((sc, n) => (
           <span key={sc} className={`h-1 flex-1 rounded-full transition-colors duration-500 ${n < i ? 'bg-fa-primary/70' : n === i ? 'bg-fa-primary' : 'bg-fa-tint2'}`} />
         ))}
       </div>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3 pr-20">
         {prev ? (
-          <button type="button" onClick={prev.onClick} className="inline-flex items-center gap-2 rounded border border-fa-line px-4 py-2.5 text-sm font-bold text-fa-ink transition-colors hover:border-fa-primary hover:text-fa-primary">
+          <button type="button" onClick={prev.onClick} className="inline-flex items-center gap-2 rounded border border-fa-line bg-fa-surface/70 px-4 py-2.5 text-sm font-bold text-fa-ink transition-colors hover:border-fa-primary hover:text-fa-primary">
             <ArrowLeft className="h-4 w-4" aria-hidden /> <span>BACK<span className="hidden sm:inline font-normal text-fa-muted"> · {name(prev)}</span></span>
           </button>
         ) : <span />}
@@ -471,13 +480,13 @@ function StepNav({ screen, items, part, setPart }: { screen: Screen; items: Road
             onClick={nextOpen ? next.onClick : undefined}
             disabled={!nextOpen}
             title={nextOpen ? undefined : 'Finish this section to unlock the next one'}
-            className="inline-flex items-center gap-2 rounded bg-fa-primary px-4 py-2.5 text-sm font-bold text-white transition-all hover:opacity-90 disabled:cursor-not-allowed disabled:bg-fa-tint2 disabled:text-fa-faint"
+            className="inline-flex items-center gap-2 rounded bg-fa-ink px-4 py-2.5 text-sm font-bold text-white transition-all hover:opacity-90 disabled:cursor-not-allowed disabled:bg-fa-tint2 disabled:text-fa-faint"
           >
             <span>NEXT<span className="hidden sm:inline font-normal"> · {name(next)}</span></span> <ArrowRight className="h-4 w-4" aria-hidden />
           </button>
         ) : <span />}
       </div>
-      {next && !nextOpen && <p className="mt-2 text-right text-xs text-fa-faint">Finish this section to unlock the next one.</p>}
+      {next && !nextOpen && <p className="mt-2 pr-20 text-right text-xs text-fa-faint">Finish this section to unlock the next one.</p>}
     </nav>
   )
 }
@@ -486,7 +495,7 @@ function StepNav({ screen, items, part, setPart }: { screen: Screen; items: Road
 function BackButton({ onClick }: { onClick?: () => void }) {
   if (!onClick) return null
   return (
-    <button type="button" onClick={onClick} className="inline-flex items-center gap-2 rounded border border-fa-line px-4 py-2.5 text-sm font-bold text-fa-ink transition-colors hover:border-fa-primary hover:text-fa-primary">
+    <button type="button" onClick={onClick} className="inline-flex items-center gap-2 rounded border border-fa-line bg-fa-surface/70 px-4 py-2.5 text-sm font-bold text-fa-ink transition-colors hover:border-fa-primary hover:text-fa-primary">
       <ArrowLeft className="h-4 w-4" aria-hidden /> BACK
     </button>
   )
@@ -529,32 +538,33 @@ function FiveUScreen({ draft, setDraft, step, setStep, onStart, onDone, onBack }
   }
 
   return (
-    <div>
+    <div className={step === 0 ? 'grid gap-2.5 lg:gap-4 lg:[@media(min-height:880px)]:gap-12' : ''}>
       {step === 0 && (
-        <div className="mb-14 md:mb-20">
-          <p className={`${ui.eyebrow} mb-4`}>FUTURE ACCELERATOR</p>
-          <h1 className="mb-5 text-4xl md:text-6xl font-black leading-[0.95]">SPOT THE PROBLEM ONLY YOU CAN SOLVE.</h1>
-          <p className="mb-8 text-lg md:text-xl leading-relaxed text-fa-body">By the end you will walk out with your top 5 business ideas + your top 5 job titles that AI can&apos;t easily replace, built from YOUR life.</p>
-          <button type="button" className={ui.btn} onClick={start}>START WITH MY 5 U&apos;S</button>
+        <div>
+          <p className={`${ui.eyebrow} mb-1 lg:[@media(min-height:880px)]:mb-3`}>FUTURE ACCELERATOR</p>
+          <h1 className="mb-2 text-2xl sm:text-3xl lg:[@media(min-height:880px)]:text-5xl font-black">Spot the Problem <span className="lg:[@media(min-height:880px)]:block">Only You Can Solve.</span></h1>
+          <div className="gap-6 sm:flex sm:items-center sm:justify-between lg:[@media(min-height:880px)]:block">
+          <p className="mb-4 sm:mb-0 lg:[@media(min-height:880px)]:mb-5 text-sm lg:text-base lg:[@media(min-height:880px)]:text-xl leading-relaxed text-fa-body">By the end you will walk out with your top 5 business ideas + your top 5 job titles that AI can&apos;t easily replace, built from YOUR life.</p>
+          <button type="button" className={`${ui.btn} shrink-0`} onClick={start}>START WITH MY 5 U&apos;S</button>
+          </div>
         </div>
       )}
-      <div ref={question} className="scroll-mt-6" />
-      <p className="text-sm text-fa-faint mb-2">Question {step + 1} of {FIVE_U.length}</p>
+      <div ref={question} className="scroll-mt-20">
       <form
         onSubmit={(e) => {
           e.preventDefault()
           next()
         }}
       >
-        <p className={`${ui.eyebrow} mb-3`}>{q.u} {q.icon} · U {q.name}</p>
-        <h2 className={`${ui.h2} mb-3`}>{q.question}</h2>
-        <p className="text-fa-body leading-relaxed mb-3">{q.hint}</p>
-        <p className="mb-6 rounded border border-fa-tint2 bg-fa-surface px-4 py-3 text-sm text-fa-muted">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1"><p className="text-base text-fa-ink">{q.u} {q.icon} · U {q.name}</p><p className="text-sm text-fa-faint">Question {step + 1} of {FIVE_U.length}</p></div>
+        <h2 className="mb-2 text-2xl sm:text-3xl font-black">{q.question}</h2>
+        <p className="mb-3 text-sm leading-relaxed text-fa-body lg:text-base">{q.hint}</p>
+        <p className="mb-3 rounded border border-fa-tint2 bg-fa-surface px-4 py-2.5 text-sm text-fa-muted">
           <span className="font-bold text-fa-primary">Example: </span>{q.example.replace(/^e\.g\.\s*/i, '')}
           {q.tip && <span className="mt-2 block text-fa-body"><span className="font-bold text-fa-primary">Tip: </span>{q.tip}</span>}
           {q.optional && <span className="mt-1 block text-xs text-fa-faint">Optional. Write only what you&apos;re comfortable sharing.</span>}
         </p>
-        <div className="grid gap-3">
+        <div className={`grid gap-2 ${step === 0 ? '' : 'lg:gap-3'}`}>
           {[0, 1, 2].map((i) => (
             <div key={i} className="flex items-center gap-3">
               <span className="w-6 shrink-0 text-right text-sm font-bold text-fa-primary">{i + 1}.</span>
@@ -562,7 +572,7 @@ function FiveUScreen({ draft, setDraft, step, setStep, onStart, onDone, onBack }
                 ref={(el) => { boxes.current[i] = el }}
                 onKeyDown={onEnter(i)}
                 enterKeyHint={i < 2 ? 'next' : last ? 'done' : 'next'}
-                className={ui.input}
+                className={`${ui.input} ${step === 0 ? 'py-2.5' : 'max-lg:py-2.5'}`}
                 maxLength={150}
                 value={answers[i]}
                 aria-label={`${q.question} answer ${i + 1}`}
@@ -579,14 +589,15 @@ function FiveUScreen({ draft, setDraft, step, setStep, onStart, onDone, onBack }
             </div>
           ))}
         </div>
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="mt-4 flex flex-row-reverse flex-wrap items-center justify-end gap-4">
           <p className="text-xs text-fa-faint">{ready ? `${done} of 3 answered` : `Write at least ${MIN_ANSWERS} answers to continue (${done} of 3).`}</p>
           <div className="flex items-center gap-3">
-            <BackButton onClick={onBack} />
+            <BackButton onClick={step > 0 ? onBack : undefined} />
             <button type="submit" className={ui.btn} disabled={!ready}>{last ? "SUBMIT MY 5 U'S" : 'NEXT QUESTION →'}</button>
           </div>
         </div>
       </form>
+      </div>
     </div>
   )
 }
@@ -599,9 +610,9 @@ function CheckScreen({ answers, error, onEdit, onConfirm, onBack }: { answers: F
       <p className={`${ui.eyebrowSm} mb-2`}>STEP 1 · CHECK</p>
       <h2 className={`${ui.h2} mb-2`}>Here are your 5 U&apos;s</h2>
       <p className="text-fa-muted mb-6">Read them back. If any word is unclear or missing, fix it now. We&apos;ll remember them for the whole journey.</p>
-      <div className={`${ui.card} divide-y divide-fa-tint2`}>
+      <div className={`${ui.card} grid lg:grid-cols-2`}>
         {FIVE_U.map((q, i) => (
-          <div key={q.key} className="flex flex-wrap items-start justify-between gap-3 p-4">
+          <div key={q.key} className="flex items-start justify-between gap-3 border-b border-fa-tint2 p-4 last:border-b-0">
             <div className="min-w-0">
               <p className={`${ui.eyebrowSm} mb-1`}>{q.u} {q.icon} · U {q.name}</p>
               <ol className="list-decimal pl-5 text-sm text-fa-body">
@@ -655,7 +666,7 @@ function UnlockScreen({ s, index, setIndex, error, onDone, onBack }: { s: FASess
           }}
           placeholder="Your answer, in a few words"
         />
-        <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
+        <div className="mt-6 flex flex-wrap items-center gap-3">
           <BackButton onClick={onBack} />
           <button type="submit" className={ui.btn} disabled={!ok}>{last ? 'SHOW MY UNFAIR ADVANTAGE' : 'NEXT QUESTION →'}</button>
         </div>
@@ -720,7 +731,7 @@ function AdvantageStep({ s, location, popup, onClose, part, setPart, error, onEd
   const statement = (
     <>
       <p className={`${ui.eyebrow} mb-4`}>✨ MY UNFAIR ADVANTAGE</p>
-      <div className="rounded-lg border-2 border-fa-primary p-5 md:p-6 mb-4" style={{ backgroundColor: 'rgba(107,123,175,0.08)' }}>
+      <div className="rounded-lg border-2 border-fa-primary p-5 md:p-6 mb-4" style={{ backgroundColor: 'rgba(59,98,196,0.08)' }}>
         <p className="text-xl md:text-2xl font-black leading-snug text-fa-ink">{ua.statement}</p>
       </div>
       {ua.explanation && (
@@ -735,7 +746,7 @@ function AdvantageStep({ s, location, popup, onClose, part, setPart, error, onEd
   return (
     <div className="grid gap-6">
       {part === 0 && (
-        <div className={`${ui.card} p-6 md:p-8`}>
+        <div className={`${ui.card} p-5 md:p-6`}>
           {statement}
           <div className="flex flex-wrap items-center gap-4">
             <button className={ui.btn} onClick={() => setPart(1)}>NEXT: MY CITY →</button>
@@ -827,7 +838,7 @@ function GapsScreen({ s, error, onNext, onRefresh }: { s: FASession; error: Err;
                 aria-pressed={on}
                 className={`${ui.card} flex gap-4 p-4 text-left transition-colors ${on ? 'border-fa-primary' : 'hover:border-fa-accent'}`}
               >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-black" style={on ? { backgroundColor: PB.founder, color: '#fff' } : { border: '2px solid #B7C8D9', color: '#5A6285' }}>{i + 1}</span>
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-black" style={on ? { backgroundColor: PB.founder, color: '#fff' } : { border: '2px solid #C3D5F0', color: '#59618F' }}>{i + 1}</span>
                 <span className="min-w-0">
                   <span className="block font-bold text-fa-ink">{g.problem}</span>
                   <span className="block text-sm text-fa-muted"><span className="text-fa-faint">Who has it:</span> {g.who}</span>

@@ -1,39 +1,49 @@
 /*
- * Opportunity Agent / Future Accelerator colours. Only the agent's own files use these:
- * components/fa/*, lib/fa/ui.ts and app/future-accelerator/*. Colours only, no layout.
+ * Opportunity Agent / Future Accelerator look. Only the agent's own files use this:
+ * components/fa/*, lib/fa/ui.ts and app/future-accelerator/*. The rest of the website is not affected.
  */
 @theme {
-  --color-fa-page: #F8FAFC;    /* Off White */
+  --color-fa-page: #F4F8FF;    /* soft white-blue */
   --color-fa-surface: #FFFFFF;
-  --color-fa-tint: #E6EEF4;    /* Light Blue */
-  --color-fa-tint2: #D7E3F2;   /* Gradient Tint */
-  --color-fa-line: #B7C8D9;    /* Soft Blue */
-  --color-fa-accent: #6B7BAF;  /* Accent Purple: lines and shapes, not small text */
-  --color-fa-primary: #4E5B8F; /* Deep Blue */
-  --color-fa-ink: #2B2F5B;     /* Navy Purple */
-  /* Readable text shades between Navy Purple and Accent Purple */
-  --color-fa-body: #3F466F;
-  --color-fa-muted: #4F577C;
-  --color-fa-faint: #5A6285;
+  --color-fa-tint: #EAF2FE;
+  --color-fa-tint2: #DCE8FB;   /* card borders */
+  --color-fa-line: #C3D5F0;    /* input and button borders */
+  --color-fa-accent: #5B8DEF;  /* bright blue: lines and shapes, not small text */
+  --color-fa-primary: #3B62C4; /* blue: labels, links, highlights */
+  --color-fa-ink: #1B1F5E;     /* navy: headings and main buttons */
+  --color-fa-body: #30366B;
+  --color-fa-muted: #495081;
+  --color-fa-faint: #59618F;
   --color-fa-danger: #A93A34;
 }
 
-/* The soft blue wash behind the agent's pages; it fades into Off White. */
+/* The soft blue wash behind the agent's pages. */
 .fa-theme {
   background-image:
-    radial-gradient(55% 70% at 100% 0%, rgb(107 123 175 / 0.34), transparent 70%),
-    radial-gradient(60% 80% at 0% 0%, rgb(183 200 217 / 0.6), transparent 72%),
-    linear-gradient(180deg, rgb(215 227 242 / 0.7), rgb(248 250 252 / 0) 100%);
+    radial-gradient(60% 55% at 78% 45%, rgb(255 255 255 / 0.75), transparent 70%),
+    linear-gradient(160deg, #CFE1FD 0%, #E0ECFE 38%, #F4F8FF 78%);
   background-repeat: no-repeat;
-  background-size: 100% 60rem;
+  background-size: 100% 100%;
+  font-family: var(--font-fa), 'Inter', ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -0.006em;
 }
-/* The full-screen agent's top bar stays dark so the white logo is readable. */
-.fa-bar { background-image: linear-gradient(100deg, #2B2F5B, #4E5B8F); }
+
+/* Calm type: large headings are light and tight, labels are medium, and nothing is heavy. */
+.fa-theme .font-black { font-weight: 500; letter-spacing: -0.025em; line-height: 1.15; }
+.fa-theme h1.font-black { font-weight: 450; letter-spacing: -0.035em; line-height: 1.12; }
+.fa-theme h2.font-black { font-weight: 450; }
+.fa-theme .font-bold { font-weight: 550; }
+.fa-theme .tracking-wider { letter-spacing: 0.02em; }
+
+/* Softer corners. */
+.fa-theme .rounded { border-radius: 0.5rem; }
+.fa-theme .rounded-lg { border-radius: 0.875rem; }
+.fa-theme .bg-fa-surface.rounded-lg, .fa-theme .bg-white.rounded-lg { box-shadow: 0 1px 2px rgb(27 31 94 / 0.04), 0 8px 24px -12px rgb(59 98 196 / 0.18); }
 
 /* The site's shared loading mark, recoloured only while it is shown inside the agent. */
-.fa-theme .hf-loader .hf-ring { border-color: rgb(107 123 175 / 0.25); border-top-color: #4E5B8F; border-right-color: #4E5B8F; }
-.fa-theme .hf-loader .hf-dot { background: #6B7BAF; box-shadow: 0 0 10px 3px rgb(107 123 175 / 0.6); }
-.fa-theme .hf-loader .hf-sparkle { color: #6B7BAF; }
-.fa-theme .hf-loader .hf-word { color: #4E5B8F; }
-.fa-theme .hf-loader > p:not(.hf-word) { color: #4F577C; }
-.fa-theme .bg-black:has(> .hf-loader) { background-color: #F8FAFC; }
+.fa-theme .hf-loader .hf-ring { border-color: rgb(91 141 239 / 0.25); border-top-color: #3B62C4; border-right-color: #3B62C4; }
+.fa-theme .hf-loader .hf-dot { background: #5B8DEF; box-shadow: 0 0 10px 3px rgb(91 141 239 / 0.6); }
+.fa-theme .hf-loader .hf-sparkle { color: #5B8DEF; }
+.fa-theme .hf-loader .hf-word { color: #3B62C4; }
+.fa-theme .hf-loader > p:not(.hf-word) { color: #495081; }
+.fa-theme .bg-black:has(> .hf-loader) { background-color: #F4F8FF; }

@@ -9,12 +9,12 @@ import { trackEvent } from './client'
 // and "What's next?". Ideas and jobs are always listed safest first (Low risk at the top).
 
 export const PB = {
-  dark: '#2B2F5B', // Station 3 / map labels
-  title: '#4E5B8F', // "MARKET GAP THAT YOU CAN SOLVE"
-  founder: '#4E5B8F',
-  founderLight: '#E6EEF4',
-  hired: '#2B2F5B',
-  hiredLight: '#D7E3F2',
+  dark: '#1B1F5E', // Station 3 / map labels
+  title: '#3B62C4', // "MARKET GAP THAT YOU CAN SOLVE"
+  founder: '#3B62C4',
+  founderLight: '#EAF2FE',
+  hired: '#1B1F5E',
+  hiredLight: '#DCE8FB',
 }
 
 export function ideasOf(s: FASession): Idea[] {
@@ -24,7 +24,7 @@ export function jobsOf(s: FASession): Job[] {
   return s.topJobs.map((id) => s.jobs.find((j) => j.id === id)).filter(Boolean) as Job[]
 }
 
-const paper = 'rounded-lg bg-white text-fa-ink overflow-hidden shadow-[0_0_0_1px_#D7E3F2]'
+const paper = 'rounded-lg bg-white text-fa-ink overflow-hidden shadow-[0_0_0_1px_#DCE8FB]'
 const th = 'px-3 py-3 text-left text-xs font-bold text-white align-bottom border-r border-white/30 last:border-r-0'
 const td = 'px-3 py-3 text-sm align-top border-t border-r border-fa-line last:border-r-0 leading-relaxed'
 
@@ -38,7 +38,7 @@ function PageTitle({ icon, children, color }: { icon?: React.ReactNode; children
 }
 
 function Risk({ risk }: { risk: Idea['risk'] }) {
-  const color = risk === 'Low' ? '#4E5B8F' : risk === 'High' ? '#A93A34' : '#5A6285'
+  const color = risk === 'Low' ? '#3B62C4' : risk === 'High' ? '#A93A34' : '#59618F'
   return <span className="text-xs font-bold" style={{ color }}>{risk === 'Neutral' ? 'Neutral' : `${risk} risk`}</span>
 }
 
