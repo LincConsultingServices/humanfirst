@@ -3,6 +3,7 @@
 // Uses HumanFirst colours: black header band, gold #D4A017 accents, Helvetica (built in to PDF).
 import type { jsPDF as JsPDF } from 'jspdf'
 import { scoreVerdict } from './quick'
+import { shortSources } from './cite'
 import type { BusinessPlan, FASession, Portfolio, Validation, ValidationReport } from './types'
 
 type Profile = { fullName?: string; institution?: string; status?: string } | null | undefined
@@ -188,7 +189,7 @@ const DISCLAIMER =
 async function renderValidationPdf(v: Validation, versionNumber?: number | null) {
   const version = versionNumber ? v.versions.find((x) => x.version === versionNumber) : v.versions.at(-1)
   if (!version) throw new Error('This idea has no validation report yet.')
-  const r: ValidationReport = version.report
+  const r: ValidationReport = shortSources(version.report)
   const w = await newWriter('humanfirstbykk.com  -  Business Idea Validation Report', `Validation Report - ${version.title}`)
 
   w.band('HumanFirst - Business Idea Validation Report', version.title)
@@ -315,7 +316,7 @@ async function renderValidationPdf(v: Validation, versionNumber?: number | null)
   }
 
   w.heading(`Sources (${r.sources.length})`)
-  if (r.sources.length) for (const s of r.sources) w.link(s.title, s.url)
+  if (r.sources.length) for (const [i, s] of r.sources.entries()) w.link(`[${i + 1}] ${s.title || s.url}`, s.url)
   else w.para('No live sources were used for this version, so all market statements are unverified.', { color: MUTED })
   w.para(`Researched ${new Date(r.researchedAt).toLocaleString()}.`, { size: 8, color: MUTED })
 

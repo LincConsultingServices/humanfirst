@@ -2,8 +2,7 @@
 
 import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
-import { Header } from '@/components/header'
-import { Footer } from '@/components/footer'
+import { PhasePage } from '@/components/fa/phase-page'
 import { api } from '@/components/fa/client'
 import { AuthForms, type PublicUser } from '@/components/fa/auth-forms'
 import { ErrorNote, Spinner } from '@/components/fa/parts'
@@ -89,16 +88,13 @@ export default function DashboardPage() {
   }
 
   return (
-    <main className="fa-theme bg-fa-page text-fa-ink min-h-screen">
-      <Header />
-      <section className="px-4 md:px-6 py-16 md:py-20">
-        <div className="max-w-6xl mx-auto">
-          <p className={`${ui.eyebrow} mb-4`}>HUMANFIRST FUTURE ACCELERATOR</p>
-          <h1 className={`${ui.h1} mb-10`}>MY DASHBOARD</h1>
+    <PhasePage title="HUMANFIRST FUTURE ACCELERATOR">
+        <div>
+          <h1 className="mb-6 text-3xl md:text-5xl font-black">My Dashboard</h1>
           {error && <ErrorNote error={error} onRetry={load} />}
           {!data && !error && <Spinner label="Loading…" />}
           {data && !data.user && (
-            <div className="max-w-3xl">
+            <div className="mx-auto w-full max-w-3xl">
               <AuthForms key={authMode} compact initialMode={authMode} saveLabel="" heading="Log in or create your account" sub="Your Opportunity Maps, validations and business plans live here." onDone={() => (next ? window.location.assign(next) : load())} />
             </div>
           )}
@@ -115,7 +111,7 @@ export default function DashboardPage() {
               <div>
                 <h2 className={`${ui.h3} mb-4`}>OPPORTUNITY MAPS</h2>
                 {data.sessions?.length ? (
-                  <div className="grid gap-4 md:grid-cols-2">
+                  <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
                     {data.sessions.map((s) => (
                       <div key={s.id} className={`${ui.card} p-6`}>
                         <p className="text-xs text-fa-faint mb-2">Updated {date(s.updatedAt)} · {s.path ? s.path.toUpperCase() : '—'} · {s.hasMap ? 'Map ready' : 'In progress'}</p>
@@ -146,13 +142,13 @@ export default function DashboardPage() {
               <div>
                 <h2 className={`${ui.h3} mb-4`}>BUSINESS PLANS (HIRED PATH)</h2>
                 {plans.length ? (
-                  <div className="grid gap-4 md:grid-cols-2">
+                  <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
                     {plans.map((p) => (
                       <div key={p.id} className={`${ui.card} p-6`}>
                         <p className="text-xs text-fa-faint mb-2">Created {date(p.createdAt)}</p>
                         <p className="text-fa-ink font-bold mb-1">{p.jobTitle}</p>
                         <p className="text-sm text-fa-muted mb-5">{p.company}</p>
-                        <Link href={`/future-accelerator/plan?id=${p.id}`} className={ui.btnSm}>OPEN</Link>
+                        <Link href={`/future-accelerator/plan?id=${p.id}&from=dashboard`} className={ui.btnSm}>OPEN</Link>
                       </div>
                     ))}
                   </div>
@@ -164,7 +160,7 @@ export default function DashboardPage() {
               <div>
                 <h2 className={`${ui.h3} mb-4`}>BUSINESS IDEA VALIDATIONS</h2>
                 {data.validations?.length ? (
-                  <div className="grid gap-4 md:grid-cols-2">
+                  <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
                     {data.validations.map((v) => (
                       <div key={v.id} className={`${ui.card} p-6`}>
                         <p className="text-xs text-fa-faint mb-2">Updated {date(v.updatedAt)} · {v.versions} version{v.versions === 1 ? '' : 's'}</p>
@@ -177,21 +173,19 @@ export default function DashboardPage() {
                         <div className="mt-5 flex flex-wrap gap-2">
                           {v.last && <button onClick={() => downloadValidation(v.id)} className={ui.btnSm}>DOWNLOAD PDF</button>}
                           {v.last && <button onClick={() => emailValidation(v.id)} disabled={emailMsg[v.id] === 'Sending…'} className={ui.btnOutlineSm}>EMAIL ME THE PDF</button>}
-                          <Link href={`/future-accelerator/validator?id=${v.id}`} className={ui.btnGhost}>Open</Link>
+                          <Link href={`/future-accelerator/validator?id=${v.id}&from=dashboard`} className={ui.btnGhost}>Open</Link>
                         </div>
                         {emailMsg[v.id] && <p className="mt-2 text-xs text-fa-body" aria-live="polite">{emailMsg[v.id]}</p>}
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <p className="text-fa-muted">No validations yet. <Link href="/future-accelerator/validator" className={ui.link}>Validate a business idea →</Link></p>
+                  <p className="text-fa-muted">No validations yet. <Link href="/future-accelerator/validator?from=dashboard" className={ui.link}>Validate a business idea →</Link></p>
                 )}
               </div>
             </div>
           )}
         </div>
-      </section>
-      <Footer />
-    </main>
+    </PhasePage>
   )
 }

@@ -1,10 +1,9 @@
 'use client'
 
 import Link from 'next/link'
-import { Suspense, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { Header } from '@/components/header'
-import { Footer } from '@/components/footer'
+import { PhasePage } from '@/components/fa/phase-page'
 import { api, trackEvent } from '@/components/fa/client'
 import { ErrorNote, Spinner } from '@/components/fa/parts'
 import { CareerMapView, FounderTable, GapsTable, HiredTable, WhatsNext, gapRows, ideasOf, jobsOf } from '@/components/fa/opportunity-map'
@@ -72,16 +71,8 @@ function MapContent() {
 
 export default function MapPage() {
   return (
-    <main className="fa-theme bg-fa-page text-fa-ink min-h-screen">
-      <Header />
-      <section className="px-4 md:px-6 py-12 md:py-16">
-        <div className="max-w-6xl mx-auto">
-          <Suspense fallback={<Spinner />}>
-            <MapContent />
-          </Suspense>
-        </div>
-      </section>
-      <Footer />
-    </main>
+    <PhasePage title="MY CAREER ACCELERATOR MAP">
+      <MapContent />
+    </PhasePage>
   )
 }
