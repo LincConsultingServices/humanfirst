@@ -1,19 +1,20 @@
 'use client'
 
 import Link from 'next/link'
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { RefreshCw, RotateCcw } from 'lucide-react'
-import { Header } from '@/components/header'
-import { Footer } from '@/components/footer'
+import { PhasePage, scrollPhaseTop } from '@/components/fa/phase-page'
 import { api, trackEvent } from '@/components/fa/client'
 import { AuthForms, type PublicUser } from '@/components/fa/auth-forms'
 import { IDEA_DRAFT_KEY } from '@/components/fa/idea-composer'
 import { DemoBadge, ErrorNote, Spinner, TypingDots } from '@/components/fa/parts'
 import { Composer } from '@/components/fa/composer'
 import { EmailReportButton } from '@/components/fa/email-report'
-import { FixFirst, ReportPanel, ScoreSummary, Scorecard, type ReportTab } from '@/components/fa/report-view'
+import { Topics } from '@/components/fa/topics'
+import { FixFirst, reportTopics, ScoreSummary, Scorecard, type ReportTab } from '@/components/fa/report-view'
 import { BOOKING_URL, WAR_ROOM_URL } from '@/lib/fa/quick'
+import { shortSources } from '@/lib/fa/cite'
 import { downloadValidationPdf } from '@/lib/fa/pdf'
 import { recClass, ui } from '@/lib/fa/ui'
 import type { FASession, Validation } from '@/lib/fa/types'
@@ -108,13 +109,14 @@ function StartScreen({ onCreated }: { onCreated: (v: Validation, auto?: boolean)
 
   return (
     <>
-      <div className="max-w-3xl mb-12">
-        <div className="flex items-center gap-3 mb-5"><p className={ui.eyebrow}>HUMANFIRST AI BUSINESS IDEA VALIDATOR</p><DemoBadge mode={mode} /></div>
-        <h1 className="text-4xl sm:text-5xl md:text-6xl font-black leading-[0.95] mb-7">IS YOUR BUSINESS IDEA ACTUALLY WORTH BUILDING?</h1>
-        <p className="text-lg md:text-xl text-fa-body leading-relaxed">Let&apos;s examine your idea, understand the market, identify potential customers, uncover risks, and find out what it would take to turn your idea into a viable business.</p>
+      <div className="grid flex-1 content-center items-center gap-8 lg:grid-cols-2 lg:gap-12">
+      <div>
+        <div className="flex items-center gap-3 mb-4"><p className={ui.eyebrow}>CHECK MY BUSINESS IDEA</p><DemoBadge mode={mode} /></div>
+        <h1 className="text-3xl sm:text-4xl xl:text-5xl font-black mb-5">Is Your Business Idea Actually Worth Building?</h1>
+        <p className="text-base md:text-lg text-fa-body leading-relaxed">Tell us your idea. You get a score out of 100, the biggest risks, and what to do next.</p>
       </div>
 
-      <form onSubmit={start} className={`${ui.card} p-5 md:p-8 max-w-4xl`}>
+      <form onSubmit={start} className={`${ui.card} p-5 md:p-7`}>
         {(top.length > 0 || others.length > 0) && (
           <div className="mb-6">
             <label className={ui.label} htmlFor="v-pick">CHOOSE ONE OF YOUR BUSINESS IDEAS</label>
@@ -133,18 +135,19 @@ function StartScreen({ onCreated }: { onCreated: (v: Validation, auto?: boolean)
         <div className="mt-6 space-y-4">
           <ErrorNote error={error} />
           <button type="submit" className={ui.btn} disabled={busy || f.title.trim().length < 3 || f.description.trim().length < 10}>{busy ? 'STARTING…' : 'VALIDATE MY BUSINESS IDEA'}</button>
-          {session?.unfairAdvantage && <p className="text-xs text-fa-faint">Your Future Accelerator profile (5 U&apos;s, unfair advantage, location) is shared with the advisor so you don&apos;t have to repeat yourself.</p>}
+          {session?.unfairAdvantage && <p className="text-xs text-fa-faint">The advisor already knows your 5 U&apos;s, unfair advantage and city.</p>}
         </div>
       </form>
+      </div>
 
       {existing.length > 0 && (
         <div className="mt-12">
           <h2 className={`${ui.h3} mb-4`}>YOUR PREVIOUS VALIDATIONS</h2>
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {existing.map((v) => {
               const last = v.versions.at(-1)?.report
               return (
-                <Link key={v.id} href={`/future-accelerator/validator?id=${v.id}`} className={`${ui.card} block p-5 transition-all duration-300 hover:border-fa-primary`}>
+                <Link key={v.id} href={`/future-accelerator/validator?id=${v.id}&from=ideas`} className={`${ui.card} block p-5 transition-all duration-300 hover:border-fa-primary`}>
                   <p className="text-fa-ink font-bold mb-2">{v.title}</p>
                   {last ? <span className={`inline-block rounded px-2 py-1 text-xs font-bold ${recClass(last.recommendation)}`}>{last.total}/100 · {last.recommendation}</span> : <span className="text-xs text-fa-muted">In progress</span>}
                 </Link>
@@ -197,7 +200,7 @@ function ValidatorWorkspace({ id }: { id: string }) {
         if (body.action === 'report') {
           setVer(null)
           setTab('overview')
-          window.scrollTo({ top: 0, behavior: 'smooth' })
+          scrollPhaseTop()
         }
       } catch (e) {
         setError({ msg: (e as Error).message, retry: go })
@@ -210,7 +213,8 @@ function ValidatorWorkspace({ id }: { id: string }) {
 
   if (!v) return error ? <ErrorNote error={error.msg} onRetry={error.retry} /> : <Spinner label="Loading validation…" />
   const shownVersion = ver ? v.versions.find((x) => x.version === ver) : v.versions.at(-1)
-  const r = shownVersion?.report
+  const r = shownVersion && shortSources(shownVersion.report)
+  const openTab = (t: ReportTab | 'chat') => { setTab(t); scrollPhaseTop() }
   const scoring = !!busy && busy.startsWith('Research')
   const send = (content: string) => { if (content.trim()) act({ action: 'message', content: content.trim() }, 'Your advisor is thinking…') }
 
@@ -219,10 +223,10 @@ function ValidatorWorkspace({ id }: { id: string }) {
 
   const chatBody = (
     <>
-      <div className={`space-y-4 overflow-y-auto p-5 ${r ? 'h-[min(60vh,560px)]' : 'max-h-[480px]'}`}>
+      <div className={`space-y-4 overflow-y-auto p-5 h-[max(180px,calc(100dvh-31rem))]`}>
         {v.messages.slice(1).map((m, i) =>
           m.role === 'user' ? (
-            <div key={i} className="flex justify-end"><div className="max-w-[85%] rounded-lg border border-fa-primary/40 px-4 py-3 text-sm text-fa-ink whitespace-pre-line" style={{ backgroundColor: 'rgba(107,123,175,0.1)' }}>{m.content}</div></div>
+            <div key={i} className="flex justify-end"><div className="max-w-[85%] rounded-lg border border-fa-primary/40 px-4 py-3 text-sm text-fa-ink whitespace-pre-line" style={{ backgroundColor: 'rgba(59,98,196,0.1)' }}>{m.content}</div></div>
           ) : (
             <div key={i} className="flex gap-3">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-fa-primary text-[11px] font-black text-white" aria-hidden>HF</div>
@@ -234,11 +238,11 @@ function ValidatorWorkspace({ id }: { id: string }) {
         <div ref={endRef} />
       </div>
       <div className="border-t border-fa-tint2 p-4 space-y-3">
-        <div className="flex flex-wrap gap-2">
-          {SUGGESTIONS.map((q) => <button key={q} disabled={!!busy} onClick={() => send(q)} className="rounded border border-fa-line px-3 py-1.5 text-xs text-fa-body hover:border-fa-primary hover:text-fa-primary disabled:opacity-50">{q}</button>)}
+        <div className="flex gap-2 overflow-x-auto [scrollbar-width:thin] pb-1">
+          {SUGGESTIONS.map((q) => <button key={q} disabled={!!busy} onClick={() => send(q)} className="shrink-0 rounded border border-fa-line px-3 py-1.5 text-xs text-fa-body hover:border-fa-primary hover:text-fa-primary disabled:opacity-50">{q}</button>)}
         </div>
         <Composer placeholder="Answer the advisor or ask a question…" disabled={!!busy} onSend={(t) => send(t)} />
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-row-reverse flex-wrap items-center justify-end gap-x-6 gap-y-3">
           <div className="flex gap-4">
             <button className="inline-flex items-center gap-1 text-xs text-fa-muted hover:text-fa-primary disabled:opacity-50" disabled={!!busy} onClick={() => act({ action: 'regenerate' }, 'Rewriting the last reply…')}><RefreshCw className="h-3 w-3" /> Regenerate reply</button>
             <button className="inline-flex items-center gap-1 text-xs text-fa-muted hover:text-fa-primary disabled:opacity-50" disabled={!!busy} onClick={() => confirm('Clear this conversation and start again? Saved reports are kept.') && act({ action: 'restart' }, 'Restarting…')}><RotateCcw className="h-3 w-3" /> Restart chat</button>
@@ -269,17 +273,18 @@ function ValidatorWorkspace({ id }: { id: string }) {
   // Before the first score: the idea, then the advisor chat and the SCORE button.
   if (!r || scoring) {
     return (
-      <div className="space-y-8 max-w-4xl">
+      <div className="grid flex-1 content-center gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-10">
         <div>
           <div className="flex flex-wrap items-center gap-3 mb-3"><p className={ui.eyebrowSm}>VALIDATE MY IDEA</p><DemoBadge mode={mode} /></div>
           {editing ? editForm : (
             <>
-              <h1 className="text-3xl md:text-5xl font-black leading-[0.95] mb-3">{v.title}</h1>
+              <h1 className="text-2xl md:text-4xl font-black leading-none mb-3">{v.title}</h1>
               <p className="text-fa-muted mb-3">{v.description}</p>
               {ideaLinks}
             </>
           )}
         </div>
+        <div className="min-w-0 space-y-4">
         {scoring && (
           <div className={`${ui.card} p-8`} role="status" aria-live="polite">
             <Spinner label={busy!} context="validator" />
@@ -296,6 +301,7 @@ function ValidatorWorkspace({ id }: { id: string }) {
             {chatBody}
           </div>
         )}
+        </div>
       </div>
     )
   }
@@ -303,8 +309,8 @@ function ValidatorWorkspace({ id }: { id: string }) {
   // After scoring: a pinned summary strip with the score and actions, then one tab at a time.
   const latest = v.versions.at(-1)!
   return (
-    <div className="max-w-5xl">
-      <div className="sticky top-[72px] md:top-[84px] z-30 -mx-4 px-4 md:mx-0 md:px-0 bg-fa-page/95 backdrop-blur border-b border-fa-tint2 pt-3">
+    <div>
+      <div className="sticky top-0 z-30 -mx-4 -mt-6 px-4 md:-mx-8 md:-mt-8 md:px-8 bg-fa-tint/90 backdrop-blur-xl border-b border-fa-tint2 pt-3">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pb-3">
           <div className="min-w-0 basis-full lg:basis-0 lg:flex-1">
             <p className={`${ui.eyebrowSm} mb-0.5 whitespace-nowrap`}>VALIDATE MY IDEA{shownVersion!.version !== latest.version ? ` · VERSION ${shownVersion!.version}` : ''}</p>
@@ -326,7 +332,7 @@ function ValidatorWorkspace({ id }: { id: string }) {
               key={t.id}
               role="tab"
               aria-selected={tab === t.id}
-              onClick={() => { setTab(t.id); window.scrollTo({ top: 0, behavior: 'smooth' }) }}
+              onClick={() => openTab(t.id)}
               className={`shrink-0 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-bold transition-colors ${tab === t.id ? 'border-fa-primary text-fa-primary' : 'border-transparent text-fa-muted hover:text-fa-ink'}`}
             >
               {t.label}
@@ -338,12 +344,13 @@ function ValidatorWorkspace({ id }: { id: string }) {
       <div className="pt-6 space-y-4" role="tabpanel">
         <ErrorNote error={error?.msg ?? null} onRetry={error?.retry} />
         {tab === 'overview' && (
-          <>
-            <ScoreSummary r={r} />
-            <FixFirst r={r} />
-            <ReportPanel r={r} tab="summary" />
+          <Topics key={`o${shownVersion!.version}`} then={{ label: 'Scorecard', go: () => openTab('scorecard') }} topics={[
+            { label: 'Score', body: <ScoreSummary r={r} /> },
+            { label: 'Fix first', body: <FixFirst r={r} /> },
+            ...reportTopics(r, 'summary'),
+            { label: 'What you wrote', body: (
             <div className={`${ui.card} p-5 md:p-6 space-y-4`}>
-              <p className={ui.eyebrowSm}>YOUR IDEA</p>
+              <p className={ui.eyebrowSm}>WHAT YOU WROTE</p>
               {editing ? editForm : <><p className="text-sm text-fa-body">{v.description}</p>{ideaLinks}</>}
               {v.versions.length > 1 && (
                 <div>
@@ -363,30 +370,37 @@ function ValidatorWorkspace({ id }: { id: string }) {
                 </div>
               )}
             </div>
+            ) },
+            { label: 'War Room', body: (
             <div className="rounded-lg border border-fa-primary bg-fa-surface p-6 md:p-8">
               <p className={`${ui.eyebrowSm} mb-2`}>PHASE II — FOUNDER NEXT</p>
-              <h2 className="text-2xl md:text-3xl font-black mb-3">YOUR IDEA HAS BEEN ANALYZED. NOW PRESSURE-TEST IT.</h2>
-              <p className="text-fa-body mb-5">War Room helps you challenge your assumptions, strengthen your strategy and move towards execution: a year of entrepreneurship in one hour, and a 30-day plan toward your first customer.</p>
+              <h2 className="text-2xl md:text-3xl font-black mb-3">Now practise selling it.</h2>
+              <p className="text-fa-body mb-5">War Room is a one-hour business simulation. You leave with a 30-day plan to reach your first customer.</p>
               <div className="flex flex-wrap gap-3">
                 <a href={warRoomLink(v)} target="_blank" rel="noopener noreferrer" className={ui.btn} onClick={() => trackEvent('war_room_clicked', { from: 'validator_bottom', score: r.total, recommendation: r.recommendation })}>TAKE YOUR IDEA TO WAR ROOM</a>
                 <a href={BOOKING_URL} target="_blank" rel="noopener noreferrer" className={ui.btnOutline} onClick={() => trackEvent('booking_clicked', { from: 'validator' })}>BOOK A CALL WITH KK</a>
               </div>
             </div>
-          </>
+            ) },
+          ]} />
         )}
-        {tab === 'scorecard' && <Scorecard r={r} columns />}
-        {(tab === 'market' || tab === 'money' || tab === 'risks') && <ReportPanel r={r} tab={tab} />}
+        {tab === 'scorecard' && <Topics then={{ label: 'Market', go: () => openTab('market') }} topics={[{ label: 'Scorecard', body: <Scorecard r={r} columns /> }]} />}
+        {tab === 'market' && <Topics key="market" then={{ label: 'Money', go: () => openTab('money') }} topics={reportTopics(r, 'market')} />}
+        {tab === 'money' && <Topics key="money" then={{ label: 'Risks', go: () => openTab('risks') }} topics={reportTopics(r, 'money')} />}
+        {tab === 'risks' && <Topics key="risks" then={{ label: 'Action plan', go: () => openTab('action') }} topics={reportTopics(r, 'risks')} />}
         {tab === 'action' && (
-          <>
-            <ReportPanel r={r} tab="action" />
+          <Topics key="action" then={{ label: 'Advisor chat', go: () => openTab('chat') }} topics={[
+            ...reportTopics(r, 'action'),
+            { label: 'Real tests', body: (
             <div className={`${ui.card} p-5 md:p-6`}>
-              <h3 className={`${ui.eyebrowSm} mb-1`}>TEST IT IN THE REAL WORLD</h3>
-              <p className="text-sm text-fa-muted mb-4">AI can&apos;t prove customers will buy. Run these experiments, record what actually happened, then score the idea again.</p>
+              <h3 className={`${ui.eyebrowSm} mb-1`}>TEST IT WITH REAL PEOPLE</h3>
+              <p className="text-sm text-fa-muted mb-4">Only real customers can tell you if they will buy. Try these tests, write down what happened, then score the idea again.</p>
               <div className="space-y-3">
                 {(latest.report.experiments ?? []).map((e) => <ExperimentRow key={e.id} e={e} disabled={!!busy || shownVersion!.version !== latest.version} onSave={(d) => act({ action: 'experiment', experimentId: e.id, ...d }, 'Saving result…')} />)}
               </div>
             </div>
-          </>
+            ) },
+          ]} />
         )}
         {tab === 'chat' && (
           <div className={ui.card}>
@@ -421,10 +435,10 @@ function ExperimentRow({ e, onSave, disabled }: { e: NonNullable<Validation['ver
         <div className="flex-1 min-w-[240px]">
           <p className="font-black text-fa-ink mb-1">{e.experiment} {e.actualResult && <span className="ml-2 text-[11px] tracking-wider text-fa-primary">RESULT RECORDED</span>}</p>
           <div className="grid gap-1 md:grid-cols-2 text-sm text-fa-body">
-            <p><span className="text-fa-faint">Hypothesis: </span>{e.hypothesis}</p>
-            <p><span className="text-fa-faint">Audience: </span>{e.audience}</p>
-            <p><span className="text-fa-faint">Action: </span>{e.action}</p>
-            <p><span className="text-fa-faint">Expected evidence: </span>{e.expectedEvidence}</p>
+            <p><span className="text-fa-faint">What you expect: </span>{e.hypothesis}</p>
+            <p><span className="text-fa-faint">Who: </span>{e.audience}</p>
+            <p><span className="text-fa-faint">What to do: </span>{e.action}</p>
+            <p><span className="text-fa-faint">It worked if: </span>{e.expectedEvidence}</p>
           </div>
         </div>
         <button className={ui.btnGhost} onClick={() => setOpen(!open)}>{open ? 'Close' : e.actualResult ? 'Edit result' : 'Record result'}</button>
@@ -453,12 +467,12 @@ function ValidatorRouter() {
   if (user === undefined) return <Spinner label="Loading…" />
   if (!user) {
     return (
-      <div className="max-w-3xl">
+      <div className="m-auto w-full max-w-3xl">
         <AuthForms compact saveLabel="" heading="Sign in to validate your idea" sub="Create a free account (or log in). Your validation reports are saved to your account." onDone={(r) => setUser(r.user)} />
       </div>
     )
   }
-  return id ? <ValidatorWorkspace id={id} /> : <StartScreen onCreated={(v, auto) => router.push(`/future-accelerator/validator?id=${v.id}${auto ? '&auto=1' : ''}`)} />
+  return id ? <ValidatorWorkspace id={id} /> : <StartScreen onCreated={(v, auto) => router.push(`/future-accelerator/validator?id=${v.id}${auto ? '&auto=1' : '&from=ideas'}`)} />
 }
 
 /** A short name for an idea typed in the chat box: its first sentence, at most 10 words. */
@@ -485,16 +499,8 @@ function ideaDescription(idea: { description: string; problem?: string; solution
 
 export default function ValidatorPage() {
   return (
-    <main className="fa-theme bg-fa-page text-fa-ink min-h-screen">
-      <Header />
-      <section className="px-4 md:px-6 py-16 md:py-20">
-        <div className="max-w-6xl mx-auto">
-          <Suspense fallback={<Spinner />}>
-            <ValidatorRouter />
-          </Suspense>
-        </div>
-      </section>
-      <Footer />
-    </main>
+    <PhasePage title="VALIDATE MY IDEA">
+      <ValidatorRouter />
+    </PhasePage>
   )
 }

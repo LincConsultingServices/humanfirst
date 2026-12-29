@@ -1,10 +1,9 @@
 'use client'
 
 import Link from 'next/link'
-import { Suspense, useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { Header } from '@/components/header'
-import { Footer } from '@/components/footer'
+import { PhasePage, scrollPhaseTop } from '@/components/fa/phase-page'
 import { api, trackEvent } from '@/components/fa/client'
 import { AuthForms, type PublicUser } from '@/components/fa/auth-forms'
 import { DemoBadge, ErrorNote, RiskBadge, Spinner } from '@/components/fa/parts'
@@ -63,10 +62,10 @@ function PlanBuilder({ jobId, user, onCreated }: { jobId: string; user: PublicUs
   }
 
   return (
-    <div className="max-w-4xl">
+    <div>
       <div className="flex flex-wrap items-center gap-3 mb-4"><p className={ui.eyebrow}>💼 HIRED PATH · BUSINESS PLAN</p><DemoBadge mode={mode} /></div>
-      <h1 className="text-4xl md:text-6xl font-black leading-[0.95] mb-4">{job.title.toUpperCase()}</h1>
-      <div className="flex flex-wrap items-center gap-3 mb-10">
+      <h1 className="text-3xl md:text-5xl font-black leading-[0.95] mb-3">{job.title}</h1>
+      <div className="flex flex-wrap items-center gap-3 mb-6">
         <RiskBadge risk={job.risk} />
         {job.emerging && <span className="text-[11px] tracking-wider text-fa-primary">EMERGING</span>}
         <span className="text-sm text-fa-muted">{job.solution}</span>
@@ -99,7 +98,7 @@ function PlanBuilder({ jobId, user, onCreated }: { jobId: string; user: PublicUs
           <p className="text-sm text-fa-muted mb-4">
             &quot;If I apply as a {job.title} at {company || '___'}, this is the problem I&apos;ll solve starting on day one.&quot; Choose one of these, based on your unfair advantage, or write your own.
           </p>
-          <div className="grid gap-3">
+          <div className="grid gap-3 lg:grid-cols-2">
             {options.map((o, i) => (
               <label key={i} className={`${ui.card} flex cursor-pointer gap-4 p-4 transition-colors ${pick === i ? 'border-fa-primary' : 'hover:border-fa-accent'}`}>
                 <input type="radio" name="fa-problem" className="mt-1 accent-fa-primary" checked={pick === i} onChange={() => setPick(i)} />
@@ -146,18 +145,18 @@ function PlanView({ p, user, note }: { p: BusinessPlan; user: PublicUser; note: 
     </div>
   )
   return (
-    <div className="max-w-4xl">
+    <div>
       <div className="flex flex-wrap items-center gap-3 mb-4"><p className={ui.eyebrow}>MY BUSINESS PLAN</p><DemoBadge mode={p.aiMode} /></div>
       <h1 className="text-3xl md:text-5xl font-black leading-[0.95] mb-3">{x.headline}</h1>
       <p className="text-fa-muted mb-6">{p.jobTitle} · {p.company}</p>
       {msg && <p className="mb-6 rounded border border-fa-primary px-4 py-3 text-sm text-fa-ink" aria-live="polite">{msg}</p>}
 
-      <div className="rounded-lg border-2 border-fa-primary p-5 md:p-6 mb-6" style={{ backgroundColor: 'rgba(107,123,175,0.08)' }}>
+      <div className="rounded-lg border-2 border-fa-primary p-5 md:p-6 mb-6" style={{ backgroundColor: 'rgba(59,98,196,0.08)' }}>
         <p className={`${ui.eyebrowSm} mb-2`}>MY INTERVIEW PITCH</p>
         <p className="text-lg md:text-xl font-black text-fa-ink leading-snug">&quot;{x.interviewPitch}&quot;</p>
       </div>
 
-      <div className={`${ui.card} p-5 md:p-8 grid gap-6 md:grid-cols-2`}>
+      <div className={`${ui.card} p-5 md:p-8 grid gap-6 md:grid-cols-2 xl:grid-cols-4`}>
         <Block title="THE PROBLEM I WILL SOLVE">{x.problem}</Block>
         <Block title="MY SOLUTION">{x.solution}</Block>
         <div className="md:col-span-2"><Block title="WHY ME">{x.whyMe}</Block></div>
@@ -212,7 +211,7 @@ function PlanRouter() {
   if (user === undefined) return <Spinner label="Loading…" />
   if (!user) {
     return (
-      <div className="max-w-3xl">
+      <div className="m-auto w-full max-w-3xl">
         <AuthForms compact saveLabel="" heading="Sign in to create your business plan" sub="Create a free account (or log in). Your business plans are saved to your account and emailed to you." onDone={(r) => setUser(r.user)} />
       </div>
     )
@@ -222,7 +221,7 @@ function PlanRouter() {
   if (id) return <Spinner label="Loading your business plan…" />
   if (!jobId) {
     return (
-      <div className={`${ui.card} p-8 max-w-3xl`}>
+      <div className={`${ui.card} m-auto w-full p-8 max-w-3xl`}>
         <p className="text-fa-ink font-bold mb-4">Choose a job title on your Opportunity Map first.</p>
         <Link href="/future-accelerator" className={ui.btn}>GO TO MY OPPORTUNITY MAP</Link>
       </div>
@@ -236,7 +235,7 @@ function PlanRouter() {
         setNote(n)
         setPlan(p)
         window.history.replaceState(null, '', `/future-accelerator/plan?id=${encodeURIComponent(p.id)}`)
-        window.scrollTo({ top: 0 })
+        scrollPhaseTop()
       }}
     />
   )
@@ -244,16 +243,8 @@ function PlanRouter() {
 
 export default function PlanPage() {
   return (
-    <main className="fa-theme bg-fa-page text-fa-ink min-h-screen">
-      <Header />
-      <section className="px-4 md:px-6 py-16 md:py-20">
-        <div className="max-w-6xl mx-auto">
-          <Suspense fallback={<Spinner />}>
-            <PlanRouter />
-          </Suspense>
-        </div>
-      </section>
-      <Footer />
-    </main>
+    <PhasePage title="MY BUSINESS PLAN">
+      <PlanRouter />
+    </PhasePage>
   )
 }

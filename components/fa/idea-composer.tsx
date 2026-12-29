@@ -122,8 +122,8 @@ export function IdeaComposer() {
         <button type="button" className={icon} onClick={() => setShowUrl(true)} aria-label="Add a website or link" title="Add a website or link"><Paperclip className="h-5 w-5" /></button>
         <div className="ml-auto flex items-center gap-1">
           <svg width="22" height="22" viewBox="0 0 22 22" className="mx-2" role="img" aria-label={ready ? 'Ready to send' : `Write at least ${MIN} characters`}>
-            <circle cx="11" cy="11" r="8" fill="none" stroke="#B7C8D9" strokeWidth="2.5" />
-            <circle cx="11" cy="11" r="8" fill="none" stroke={ready ? '#4E5B8F' : '#6B7BAF'} strokeWidth="2.5" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - pct)} transform="rotate(-90 11 11)" />
+            <circle cx="11" cy="11" r="8" fill="none" stroke="#C3D5F0" strokeWidth="2.5" />
+            <circle cx="11" cy="11" r="8" fill="none" stroke={ready ? '#3B62C4' : '#5B8DEF'} strokeWidth="2.5" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - pct)} transform="rotate(-90 11 11)" />
           </svg>
           {canSpeak && (
             <button type="button" className={`${icon} ${listening ? 'text-fa-primary animate-pulse' : ''}`} onClick={speak} aria-label={listening ? 'Stop voice typing' : 'Voice typing'} aria-pressed={listening} title="Voice typing">

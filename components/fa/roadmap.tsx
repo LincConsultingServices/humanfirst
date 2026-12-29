@@ -26,13 +26,13 @@ function Row({ item, n, nested }: { item: RoadItem; n: string; nested?: boolean 
     <>
       <Dot status={item.status} n={n} />
       <span className="min-w-0 text-left">
-        <span className={`block ${nested ? 'text-[13px]' : 'text-sm font-bold'} ${item.status === 'current' ? 'text-fa-primary' : item.status === 'locked' ? 'text-fa-accent' : 'text-fa-body'}`}>{item.label}</span>
-        {item.sub && <span className={`block text-[11px] ${item.status === 'locked' ? 'text-fa-accent' : 'text-fa-faint'}`}>{item.sub}</span>}
+        <span className={`block ${nested ? 'text-[13px]' : 'text-sm font-bold'} ${item.status === 'locked' ? 'text-fa-body' : 'text-fa-ink'}`}>{item.label}</span>
+        {item.sub && <span className={`block text-[11px] text-fa-faint`}>{item.sub}</span>}
       </span>
       <span className="sr-only">({statusText[item.status]})</span>
     </>
   )
-  const cls = `flex w-full items-start gap-3 rounded px-2 py-1.5 ${item.status === 'current' ? 'bg-fa-primary/10' : ''}`
+  const cls = `flex w-full items-start gap-3 rounded px-2 py-1.5 ${item.status === 'current' ? 'bg-fa-tint' : ''}`
   return clickable ? (
     <button type="button" onClick={item.onClick} className={`${cls} transition-colors hover:bg-fa-tint`}>{body}</button>
   ) : (
@@ -99,8 +99,8 @@ export function Roadmap({ items, open, onClose, phoneOpen, onPhoneClose }: {
   const head = (button: React.ReactNode) => (
     <div className="flex items-start justify-between gap-2 px-4 pt-4 pb-3 border-b border-fa-tint2">
       <div>
-        <p className="mb-1 text-xs tracking-[0.18em] text-fa-primary">YOUR ROADMAP</p>
-        <p className="text-xs text-fa-faint">{doneCount} of {items.length} sections done</p>
+        <p className="mb-0.5 text-sm font-medium text-fa-ink">YOUR ROADMAP</p>
+        <p className="text-xs text-fa-body">{doneCount} of {items.length} sections done</p>
       </div>
       {button}
     </div>
@@ -109,9 +109,9 @@ export function Roadmap({ items, open, onClose, phoneOpen, onPhoneClose }: {
     <>
       {open && (
         <aside className="hidden md:block" aria-label="Your roadmap">
-          <div className="sticky top-6 flex max-h-[calc(100dvh-7rem)] flex-col rounded-lg border border-fa-tint2 bg-fa-surface">
+          <div className="sticky top-4 mt-4 flex max-h-[calc(100dvh-7.5rem)] flex-col rounded-lg border border-fa-tint2 bg-fa-surface">
             {head(<RoadmapToggle open onClick={onClose} />)}
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 [scrollbar-width:thin] [scrollbar-color:#B7C8D9_transparent]">
+            <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 [scrollbar-width:thin] [scrollbar-color:#C3D5F0_transparent]">
               <List items={items} />
             </div>
           </div>
@@ -126,7 +126,7 @@ export function Roadmap({ items, open, onClose, phoneOpen, onPhoneClose }: {
                 <X className="h-4 w-4" />
               </button>,
             )}
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
+            <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
               <List items={withAfter(items, onPhoneClose)} />
             </div>
           </div>
