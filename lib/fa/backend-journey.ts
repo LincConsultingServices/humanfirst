@@ -15,7 +15,7 @@ type Loc = { city: string; state: string; country: string }
 type BackendJob = {
   id: string; verified: boolean; label: string; sourceName: string | null; sourceUrl: string | null; title: string; company: string | null
   description: string | null; whyFit: string | null; risk: Risk | null; keywords: string[]; firstStep: string | null
-  employerTypes?: string[]
+  employerTypes?: string[]; emerging?: boolean
 }
 type BackendIdea = {
   id: string; title: string; problem: string; solution: string; audience: string; risk: Risk; whyFit: string | null
@@ -98,6 +98,13 @@ export async function unfairAdvantage(s: FASession, ip?: string) {
   return { statement: r.statement, explanation: r.explanation }
 }
 
+/** "U SURVIVED: You know…" → the U that helps them see this problem, and why. */
+const U_ICON: Record<string, string> = { LOVE: '❤️', HELP: '🤝', LEARNED: '🧠', SURVIVED: '👁️', WALKED: '👟' }
+function splitU(whyFit: string | null) {
+  const m = whyFit?.match(/^U (LOVE|HELP|LEARNED|SURVIVED|WALKED)\s*:\s*([\s\S]+)$/)
+  return m ? { u: `${U_ICON[m[1]]} U ${m[1]}`, why: m[2] } : { u: undefined, why: whyFit ?? undefined }
+}
+
 function toIdea(o: BackendIdea): Idea {
   const firstAssumption = o.assumptions[0]
   // Older backend rows have no first step: then the cheapest move is to test the biggest untested assumption.
@@ -114,16 +121,16 @@ function toIdea(o: BackendIdea): Idea {
     keywords: o.keywords ?? [],
     firstStep,
     humanEdge: { trust: 0, presence: 0, judgment: 0, local: 0, relationships: 0 }, // not rated by the backend; risk comes from the backend
-    whyYou: o.whyFit ?? undefined,
+    whyYou: splitU(o.whyFit).why,
     origin: 'generated',
     evidence: o.evidence,
     assumptions: o.assumptions,
   }
 }
 
-const discover = (s: FASession, loc: Loc, ip?: string, notes?: string) =>
+const discover = (s: FASession, loc: Loc, ip?: string, more?: { notes: string; painPoints: string[]; count: number }) =>
   withPrereq(
-    () => call<{ opportunities: BackendIdea[] }>(s, 'business/discover', { location: toLocation(loc), ...(notes ? { constraints: { notes } } : {}) }, ip),
+    () => call<{ opportunities: BackendIdea[] }>(s, 'business/discover', { location: toLocation(loc), ...(more ? { constraints: { notes: more.notes }, painPoints: more.painPoints, count: more.count } : {}) }, ip),
     () => advantage(s, ip),
   )
 
@@ -135,12 +142,12 @@ const discover = (s: FASession, loc: Loc, ip?: string, notes?: string) =>
 export async function marketGaps(s: FASession, loc: Loc, ip?: string): Promise<{ gaps: MarketGap[]; ideas: Idea[] }> {
   const r = await discover(s, loc, ip)
   const ideas = r.opportunities.map(toIdea)
-  const gaps = ideas.map((i) => ({
+  const gaps = ideas.map((i, n) => ({
     id: i.id,
     problem: i.problem,
     who: i.audience,
     why: i.whyYou ?? '',
-    uLinks: [],
+    uLinks: [splitU(r.opportunities[n].whyFit).u].filter((u): u is string => !!u),
     advantage: '',
     willingnessToPay: payProof(i.evidence),
   }))
@@ -160,7 +167,7 @@ function toJob(j: BackendJob, roleRisk: Map<string, Risk>): Job {
     id: shortId('bj_', j.id),
     backendId: j.id,
     title: j.title,
-    emerging: false,
+    emerging: !!j.emerging,
     description: j.verified ? `${j.label}${j.description ? `: ${j.description}` : ''}` : j.whyFit ?? '',
     solution: j.whyFit ?? '',
     // A live listing names its company; an AI-suggested role has kinds of employers only, never invented names.
@@ -176,32 +183,32 @@ function toJob(j: BackendJob, roleRisk: Map<string, Risk>): Job {
 }
 
 /**
- * Step 4: 10 business ideas (the picked problems first, then 5 more researched for those problems,
- * then the rest) and up to 10 job titles: AI-suggested roles, plus live listings when a jobs source is connected.
+ * Step 4: 10 business ideas and 10 job titles, every one for a problem the person picked: AI-suggested roles, plus live listings when a jobs source is connected.
  */
 export async function opportunities(s: FASession, loc: Loc, ip?: string): Promise<{ ideas: Idea[]; jobs: Job[]; notice?: string }> {
   const kept = s.backendIdeas ?? []
   const picked = s.selectedGaps.map((id) => kept.find((i) => i.id === id)).filter(Boolean) as Idea[]
-  // 10 ideas: the 5 from Step 3 plus 5 more, researched for the 3 problems the person picked (their own included).
+  // The ideas behind the picked problems, plus new ones for those problems (their own included) to make 10.
   const chosen = s.gaps.filter((g) => s.selectedGaps.includes(g.id))
   const short = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t)
-  const notes = `Give 5 NEW ideas, each solving one of the problems the person picked: ${chosen.map((g) => `${short(g.problem, 180)}${g.who ? ` (who: ${short(g.who, 80)})` : ''}`).join('; ')}. Do not repeat these existing ideas: ${short(kept.map((i) => i.idea).join('; '), 250)}`
+  const notes = `Give NEW ideas only. Do not repeat these existing ideas: ${short(kept.map((i) => i.idea).join('; '), 250)}`
+  const painPoints = chosen.map((g) => `${short(g.problem, 300)}${g.who ? ` (who has it: ${short(g.who, 150)})` : ''}`)
   // Ideas and job titles do not depend on each other, so they are found at the same time.
   const [found, jobsRes] = await Promise.all([
-    chosen.length ? discover(s, loc, ip, short(notes, 1000)) : null,
+    chosen.length ? discover(s, loc, ip, { notes: short(notes, 1000), painPoints, count: Math.max(5, 10 - picked.length) }) : null,
     withPrereq(
-      () => call<{ verified: BackendJob[]; aiSuggested: BackendJob[]; notice: string | null }>(s, 'jobs/discover', { location: toLocation(loc) }, ip),
+      () => call<{ verified: BackendJob[]; aiSuggested: BackendJob[]; notice: string | null }>(s, 'jobs/discover', { location: toLocation(loc), painPoints }, ip),
       () => advantage(s, ip),
     ),
   ])
   const extra = (found?.opportunities ?? []).map(toIdea)
   const rest = kept.filter((i) => !picked.includes(i))
-  // The extra research can come back with an idea already on the list: keep the first of each title.
+  // Keep the first of each title. Ideas for problems they did not pick are only used if there are fewer than 10.
   const seen = new Set<string>()
   const ideas = [...picked, ...extra, ...rest].filter((i) => {
     const key = i.idea.trim().toLowerCase()
     return !seen.has(key) && !!seen.add(key)
-  })
+  }).slice(0, 10)
 
   const roleRisk = new Map(jobsRes.aiSuggested.filter((j) => j.risk).map((j) => [j.title, j.risk as Risk]))
   const jobs = [...jobsRes.verified, ...jobsRes.aiSuggested].map((j) => toJob(j, roleRisk))

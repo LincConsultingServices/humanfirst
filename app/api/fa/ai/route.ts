@@ -35,11 +35,19 @@ const Body = z.discriminatedUnion('task', [
   z.object({ task: z.literal('winners'), ideaIds: z.array(id).min(1).max(5), jobIds: z.array(id).min(1).max(5) }),
 ])
 
+/** Of the 3 problems they picked, the one this job is about: the most words in common (first 4 letters, so "shopkeepers" meets "shops"). */
+function problemFor(job: Job, picked: FASession['gaps']) {
+  const stems = (t: string) => new Set(t.toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 3).map((w) => w.slice(0, 4)))
+  const about = stems(`${job.title} ${job.solution} ${job.portfolioStep}`)
+  const score = (g: FASession['gaps'][number]) => [...stems(`${g.problem} ${g.who}`)].filter((w) => about.has(w)).length
+  return picked.reduce<FASession['gaps'][number] | undefined>((best, g) => (!best || score(g) > score(best) ? g : best), undefined)
+}
+
 /** MY CAREER ACCELERATOR MAP: the playbook's page, filled from the visitor's own picks (no AI needed). */
 function buildMap(s: FASession, idea: Idea, job: Job): CareerMap {
-  const pain = s.gaps.find((g) => g.id === s.selectedGaps[0])
-  // "My unfair advantage is X, because Y." → X for the first line of the pitch, Y for "I can build it because…"
-  const [advantage, ...why] = (s.unfairAdvantage?.statement ?? '').replace(/^my unfair advantage is (that )?/i, '').replace(/\.$/, '').split(/,? because /i)
+  const pain = problemFor(job, s.selectedGaps.map((id) => s.gaps.find((g) => g.id === id)).filter((g) => !!g))
+  // "My unfair advantage is that I have learned to…" goes in the first line of the pitch. Older saved ones end in ", because Y": Y becomes "I can build it because…"
+  const [advantage, ...why] = (s.unfairAdvantage?.statement ?? '').replace(/^my unfair advantage is /i, '').replace(/\.$/, '').split(/,? because /i)
   const company = job.targetCompanies[0] ?? 'a company near me'
   return {
     generatedAt: new Date().toISOString(),
@@ -50,11 +58,11 @@ function buildMap(s: FASession, idea: Idea, job: Job): CareerMap {
     },
     pitch: {
       advantage,
-      problem: (pain?.problem ?? idea.problem).replace(/\.$/, ''),
+      problem: idea.problem.replace(/\.$/, ''),
       solution: idea.solution.replace(/\.$/, ''),
       onlyBecause: why.join(' because ') || undefined,
       founderLine: `If I launch this, my first step this week with $0 is to ${idea.firstStep.replace(/\.$/, '').replace(/^\w/, (c) => c.toLowerCase())}.`,
-      ceoLine: `If I apply as a ${job.title} at ${company}, this is the problem I'll solve starting on day one: ${(pain?.problem ?? job.solution).replace(/\.$/, '').replace(/^\w/, (c) => c.toLowerCase())}.`,
+      ceoLine: `If I apply as a ${job.title} at ${company}, this is the problem I'll solve starting on day one: ${(pain?.problem ?? job.solution).replace(/\.$/, '')}.`,
     },
   }
 }
@@ -89,6 +97,8 @@ function resetFrom(s: FASession, step: 'unlock' | 'advantage' | 'gaps' | 'opport
   s.topIdeas = []
   s.topJobs = []
   s.map = undefined
+  s.mapIdeaId = undefined
+  s.mapJobId = undefined
   s.planOptions = {}
 }
 

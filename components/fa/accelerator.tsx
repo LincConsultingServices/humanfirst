@@ -269,7 +269,7 @@ export function Accelerator({ mode = 'page', onExit }: { mode?: 'page' | 'overla
     { id: 'gaps', label: 'Station 3 · Market gap', sub: 'Top 3 pain points', status: st('gaps', has.paths, has.gaps, 'Finding real problems'), onClick: () => go('gaps') },
     { id: 'paths', label: 'Station 4 · Dual-path generator', sub: '10 ideas + 10 job titles', status: st('paths', has.map, has.paths, 'Generating'), onClick: () => go('paths') },
     { id: 'improve', label: 'Step 5 · Improve', sub: 'Combine · Zero budget · Skeptic', status: !has.paths ? 'locked' : has.map ? 'done' : 'open', onClick: () => go('paths', 2) },
-    { id: 'winners', label: 'Step 6 · Pick my winners', sub: '1 idea + 1 job for the final stage', status: st('winners', has.map, has.paths, 'Building your Career'), onClick: () => go('winners') },
+    { id: 'winners', label: 'Step 6 · Pick my winners', sub: 'My top 5 ideas and top 5 jobs', status: st('winners', has.map, has.paths, 'Building your Career'), onClick: () => go('winners') },
     { id: 'map', label: 'My Career Accelerator Map', sub: 'Final table, map and pitch', status: st('map', false, has.map), onClick: () => go('map') },
     { id: 'next', label: "What's next?", sub: 'War Room · Board Room', status: has.map ? 'open' : 'locked', onClick: () => go('map', 2) },
   ]
@@ -445,7 +445,7 @@ const ORDER: Screen[] = ['fiveU', 'check', 'unlock', 'advantage', 'gaps', 'paths
 const PARTS: Partial<Record<Screen, string[]>> = {
   advantage: ['My unfair advantage', 'My city'],
   paths: ['Business ideas', 'Job titles', 'Improve'],
-  winners: ['Pick 1 idea', 'Pick 1 job'],
+  winners: ['Pick my ideas', 'Pick my jobs'],
   map: ['Final table', 'Map and pitch', "What's next"],
 }
 
@@ -644,8 +644,9 @@ function UnlockScreen({ s, index, setIndex, error, onDone, onBack }: { s: FASess
   const next = (list = answers) => (last ? onDone(list) : setIndex(i + 1))
   return (
     <div>
-      <p className={`${ui.eyebrowSm} mb-2`}>STEP 2 · VALUE UNLOCK · 👁️ EYES &amp; 👟 FEET</p>
-      <p className="text-sm text-fa-faint mb-2">Question {i + 1} of {s.uaQuestions.length}</p>
+      <p className={`${ui.eyebrowSm} mb-2`}>STEP 2 · VALUE UNLOCK</p>
+      {/* the backend always asks 3 questions about U4 and then 2 about U5 */}
+      <p className="text-sm text-fa-faint mb-2">Question {i + 1} of {s.uaQuestions.length} · {i < 3 ? '👁️ U SURVIVED' : '👟 U WALKED'}</p>
       <form onSubmit={(e) => { e.preventDefault(); if (ok) next() }}>
         <h2 className={`${ui.h2} mb-6`}>{s.uaQuestions[i]}</h2>
         <textarea
@@ -728,15 +729,17 @@ function AdvantageStep({ s, location, popup, onClose, part, setPart, error, onEd
   }
   const ready = city.trim().length > 1 || state.trim().length > 1
   const ua = s.unfairAdvantage!
+  // "My unfair advantage is that I have learned to A, B and C.", with the lessons in blue (older saved ones: "… that I X, because Y.").
+  const [, lead, strength, rest] = ua.statement.trim().match(/^(my unfair advantage is (?:that )?(?:I have learned to )?)(.*?)((?:,? because .*)?)$/i) ?? ['', '', ua.statement, '']
   const statement = (
     <>
       <p className={`${ui.eyebrow} mb-4`}>✨ MY UNFAIR ADVANTAGE</p>
       <div className="rounded-lg border-2 border-fa-primary p-5 md:p-6 mb-4" style={{ backgroundColor: 'rgba(59,98,196,0.08)' }}>
-        <p className="text-xl md:text-2xl font-black leading-snug text-fa-ink">{ua.statement}</p>
+        <p className="text-xl md:text-2xl font-black leading-snug text-fa-ink">{lead}<span className="text-fa-primary">{strength}</span>{rest}</p>
       </div>
       {ua.explanation && (
         <>
-          <p className={`${ui.eyebrow} mb-2`}>WHY THIS IS YOUR ADVANTAGE</p>
+          <p className={`${ui.eyebrow} mb-2`}>YOUR HIDDEN STRENGTH</p>
           <p className="text-fa-body mb-3">{ua.explanation}</p>
         </>
       )}
@@ -867,7 +870,7 @@ function GapsScreen({ s, error, onNext, onRefresh }: { s: FASession; error: Err;
       {total === 3 && (
         <div>
           <GapsTable rows={rows} title="My top 3 problems" />
-          <p className="mt-3 text-sm font-bold text-fa-ink">✍️ Write these in your workbook.</p>
+          <p className="mt-3 text-sm font-bold text-fa-ink">✍️ Write your top 3 pain points and who has them in your workbook.</p>
         </div>
       )}
       <div className="flex flex-wrap items-center gap-4">
@@ -892,7 +895,7 @@ function StationFourHeader() {
 }
 
 /** Test idea: open the War Room with this idea (and the saved pitch when it is the visitor's #1 idea). */
-const testIdeaHref = (s: FASession) => (i: Idea) => warRoomUrl(s.topIdeas[0] === i.id ? s.pitchRef : undefined, i.idea, 'test_idea')
+const testIdeaHref = (s: FASession) => (i: Idea) => warRoomUrl((s.mapIdeaId ?? s.topIdeas[0]) === i.id ? s.pitchRef : undefined, i.idea, 'test_idea')
 
 function PathsScreen({ part, setPart, s, aiMode, setSession, onValidate, onPortfolio, onPlan, onWinners }: {
   part: number; setPart: (n: number) => void; s: FASession; aiMode: 'live' | 'demo'; setSession: (s: FASession) => void
@@ -909,7 +912,7 @@ function PathsScreen({ part, setPart, s, aiMode, setSession, onValidate, onPortf
       {part === 1 && <HiredTable jobs={s.jobs} title={`HIRED PATH · ${s.jobs.length} JOB TITLES`} note={`${s.limitations?.[0] ? `${s.limitations[0]} ` : ''}GENERATE PORTFOLIO gives you 3 projects for that job.`} onPortfolio={onPortfolio} onPlan={onPlan} />}
       {part === 2 && <ImprovePanel s={s} setSession={setSession} />}
       <div className={`${ui.card} p-6 flex flex-wrap items-center justify-between gap-4`}>
-        <p className="text-fa-ink font-bold">{part === 0 ? 'Next: your job titles.' : part === 1 ? 'Want to change an idea first? You can also skip this.' : 'Happy with the list?'}</p>
+        <p className="text-fa-ink font-bold">{part === 0 ? 'Next: your job titles.' : part === 1 ? 'Want to change an idea first? You can also skip this.' : 'Happy with the list? You can also try another one above.'}</p>
         <div className="flex flex-wrap items-center gap-3">
           {part === 1 && <button className={ui.btnOutline} onClick={() => setPart(2)}>IMPROVE AN IDEA</button>}
           <button className={ui.btn} onClick={part === 0 ? () => setPart(1) : onWinners}>{part === 0 ? 'SEE MY JOB TITLES →' : 'PICK MY WINNERS →'}</button>
@@ -949,13 +952,13 @@ function ImprovePanel({ s, setSession }: { s: FASession; setSession: (s: FASessi
   const options: ['combine' | 'zero-budget' | 'skeptic', string, string][] = [
     ['combine', 'Combine', "Mix one idea with another idea's customers"],
     ['zero-budget', 'Zero budget', 'Change an idea so you can test it this weekend with $0'],
-    ['skeptic', 'Skeptic', 'Hear 3 tough criticisms and how to answer them'],
+    ['skeptic', 'Skeptic', 'A tough investor and a tough hiring manager give 3 harsh criticisms'],
   ]
   const select = 'rounded border border-fa-line bg-fa-surface px-3 py-2 text-sm text-fa-ink focus:border-fa-primary focus:outline-none max-w-full'
   return (
     <section id="fa-improve" className={`${ui.card} p-6 md:p-8 scroll-mt-6`}>
       <p className={`${ui.eyebrowSm} mb-2`}>STEP 5 · IMPROVE</p>
-      <h3 className={`${ui.h3} mb-4`}>Change one idea</h3>
+      <h3 className={`${ui.h3} mb-4`}>Happy with the list, or want to try one of these?</h3>
       <div className="grid gap-2 md:grid-cols-3 mb-5">
         {options.map(([k, t, d]) => (
           <button key={k} type="button" aria-pressed={action === k} onClick={() => setAction(k)} className={`rounded-lg border p-4 text-left ${action === k ? 'border-fa-primary bg-fa-primary/10' : 'border-fa-tint2 hover:border-fa-accent'}`}>
@@ -1006,27 +1009,29 @@ function ImprovePanel({ s, setSession }: { s: FASession; setSession: (s: FASessi
 // ---------------------------------------------------------------- Step 6 · PICK MY WINNERS
 
 function WinnersScreen({ part, setPart, s, error, onDone }: { part: number; setPart: (n: number) => void; s: FASession; error: Err; onDone: (ideaIds: string[], jobIds: string[]) => void }) {
-  // One idea and one job go to the final stage; tapping another row switches the pick.
-  const first = (mapped: string | undefined, top: string[]) => (mapped ? [mapped] : top.slice(0, 1))
-  const [ideas, setIdeas] = useState<string[]>(() => first(s.mapIdeaId, s.topIdeas))
-  const [jobs, setJobs] = useState<string[]>(() => first(s.mapJobId, s.topJobs))
-  const pick = (set: React.Dispatch<React.SetStateAction<string[]>>) => (id: string) => set((list) => (list[0] === id ? [] : [id]))
+  // Top 5 in each path go to the final table; the first one picked is the #1 used in the map and the pitch.
+  const first = (mapped: string | undefined, top: string[], list: { id: string }[]) => [...new Set(mapped ? [mapped, ...top] : top)].filter((x) => list.some((i) => i.id === x))
+  const needIdeas = Math.min(5, s.ideas.length)
+  const needJobs = Math.min(5, s.jobs.length)
+  const [ideas, setIdeas] = useState<string[]>(() => first(s.mapIdeaId, s.topIdeas, s.ideas))
+  const [jobs, setJobs] = useState<string[]>(() => first(s.mapJobId, s.topJobs, s.jobs))
+  const pick = (set: React.Dispatch<React.SetStateAction<string[]>>) => (id: string) => set((list) => (list.includes(id) ? list.filter((x) => x !== id) : list.length >= 5 ? list : [...list, id]))
   return (
     <div className="grid gap-10 grid-cols-[minmax(0,1fr)]">
       <div>
         <p className={`${ui.eyebrowSm} mb-2`}>STEP 6 · PICK MY WINNERS</p>
-        <h2 className={`${ui.h2} mb-2`}>{part === 0 ? 'Pick 1 business idea' : 'Pick 1 job title'}</h2>
-        <p className="text-fa-body">Pick the one you most want to do, even if it isn&apos;t the lowest risk.</p>
+        <h2 className={`${ui.h2} mb-2`}>{part === 0 ? `Pick your top ${needIdeas} business ideas` : `Pick your top ${needJobs} job titles`}</h2>
+        <p className="text-fa-body">Pick what excites you most, not just the lowest risk. Start with your favorite: number 1 goes into your map and pitch.</p>
       </div>
-      {part === 0 && <FounderTable ideas={s.ideas} title="FOUNDER PATH · PICK MY 1 IDEA" note={ideas.length ? '1 idea picked' : 'Pick 1 idea'} select={{ picked: ideas, toggle: pick(setIdeas), max: 1 }} />}
-      {part === 1 && <HiredTable jobs={s.jobs} title="HIRED PATH · PICK MY 1 JOB" note={jobs.length ? '1 job picked' : 'Pick 1 job'} select={{ picked: jobs, toggle: pick(setJobs), max: 1 }} />}
+      {part === 0 && <FounderTable ideas={s.ideas} title={`FOUNDER PATH · PICK MY TOP ${needIdeas}`} note={`${ideas.length} of ${needIdeas} picked`} select={{ picked: ideas, toggle: pick(setIdeas), max: 5 }} />}
+      {part === 1 && <HiredTable jobs={s.jobs} title={`HIRED PATH · PICK MY TOP ${needJobs}`} note={`${jobs.length} of ${needJobs} picked`} select={{ picked: jobs, toggle: pick(setJobs), max: 5 }} />}
       <div className="flex flex-wrap items-center gap-4">
         {part === 0 ? (
-          <button className={ui.btn} disabled={!ideas.length} onClick={() => setPart(1)}>NEXT: PICK MY JOB →</button>
+          <button className={ui.btn} disabled={ideas.length < needIdeas} onClick={() => setPart(1)}>NEXT: PICK MY JOBS →</button>
         ) : (
-          <button className={ui.btn} disabled={!ideas.length || !jobs.length} onClick={() => onDone(ideas, jobs)}>SHOW MY FINAL TABLE →</button>
+          <button className={ui.btn} disabled={ideas.length < needIdeas || jobs.length < needJobs} onClick={() => onDone(ideas, jobs)}>SHOW MY FINAL TABLE →</button>
         )}
-        {part === 1 && !ideas.length && <button className="text-sm text-fa-muted underline underline-offset-2 hover:text-fa-primary" onClick={() => setPart(0)}>Pick your business idea first</button>}
+        {part === 1 && ideas.length < needIdeas && <button className="text-sm text-fa-muted underline underline-offset-2 hover:text-fa-primary" onClick={() => setPart(0)}>Pick your business ideas first</button>}
       </div>
       {error && <ErrorNote error={error.msg} onRetry={error.retry} />}
     </div>
@@ -1060,7 +1065,7 @@ function MapScreen({ part, s, user, aiMode, mode, setSession, onValidate, onPort
       {part < 2 && <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className={`${ui.eyebrowSm} mb-2`}>{part === 0 ? 'MY FINAL TABLE' : 'MY MAP AND PITCH'}</p>
-          <h2 className={ui.h2}>{part === 0 ? '✍️ Copy these into your workbook' : 'Your plan on one page'}</h2>
+          <h2 className={ui.h2}>{part === 0 ? '✍️ Copy these into your Founder Path and Hired Path tables' : 'Your plan on one page'}</h2>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <DemoBadge mode={aiMode} />
@@ -1080,8 +1085,8 @@ function MapScreen({ part, s, user, aiMode, mode, setSession, onValidate, onPort
 
       {part === 0 && <>
       <GapsTable rows={gapRows(s)} title="My top 3 problems" />
-      <FounderTable ideas={ideasOf(s)} title="FOUNDER PATH · MY BUSINESS IDEA" note="The idea you picked." onValidate={onValidate} testHref={testIdeaHref(s)} />
-      <HiredTable jobs={jobsOf(s)} title="HIRED PATH · MY JOB TITLE" note="The job you picked." onPortfolio={onPortfolio} onPlan={onPlan} />
+      <FounderTable ideas={ideasOf(s)} title={ideasOf(s).length > 1 ? `FOUNDER PATH · MY TOP ${ideasOf(s).length} BUSINESS IDEAS` : 'FOUNDER PATH · MY BUSINESS IDEA'} note="Low risk at the top." onValidate={onValidate} testHref={testIdeaHref(s)} />
+      <HiredTable jobs={jobsOf(s)} title={jobsOf(s).length > 1 ? `HIRED PATH · MY TOP ${jobsOf(s).length} JOB TITLES` : 'HIRED PATH · MY JOB TITLE'} note="Low risk at the top." onPortfolio={onPortfolio} onPlan={onPlan} />
       </>}
       {part === 1 && <CareerMapView s={s} name={user?.profile.fullName} idea={idea1} job={job1} />}
       {part === 2 && <WhatsNext
