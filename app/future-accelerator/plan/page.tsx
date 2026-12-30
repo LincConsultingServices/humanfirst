@@ -63,7 +63,7 @@ function PlanBuilder({ jobId, user, onCreated }: { jobId: string; user: PublicUs
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-3 mb-4"><p className={ui.eyebrow}>💼 HIRED PATH · BUSINESS PLAN</p><DemoBadge mode={mode} /></div>
+      <div className="flex flex-wrap items-center gap-3 mb-4"><p className={ui.eyebrow}>HIRED PATH · BUSINESS PLAN</p><DemoBadge mode={mode} /></div>
       <h1 className="text-3xl md:text-5xl font-black leading-[0.95] mb-3">{job.title}</h1>
       <div className="flex flex-wrap items-center gap-3 mb-6">
         <RiskBadge risk={job.risk} />
@@ -111,7 +111,7 @@ function PlanBuilder({ jobId, user, onCreated }: { jobId: string; user: PublicUs
             <label className={`${ui.card} flex cursor-pointer gap-4 p-4 transition-colors ${pick === OWN ? 'border-fa-primary' : 'hover:border-fa-accent'}`}>
               <input type="radio" name="fa-problem" className="mt-1 accent-fa-primary" checked={pick === OWN} onChange={() => setPick(OWN)} />
               <span className="flex-1">
-                <span className="block font-bold text-fa-ink mb-1">✍️ Write my own</span>
+                <span className="block font-bold text-fa-ink mb-1">Write my own</span>
                 {pick === OWN && (
                   <span className="mt-3 grid gap-3">
                     <textarea rows={2} className={ui.input} value={own.problem} onChange={(e) => setOwn({ ...own, problem: e.target.value })} maxLength={500} placeholder="The problem I'll solve starting on day one…" aria-label="The problem" />

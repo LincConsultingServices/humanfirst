@@ -6,20 +6,20 @@ import type { FiveU, HumanEdge, Idea, Risk } from './types'
 // The 5 U's, worded as in the playbook (Station 2 – INSIDE: The 5 U's table).
 // Visitors answer in their own words: three short things per U, a few words each.
 export const FIVE_U: { key: keyof FiveU; u: string; name: string; icon: string; question: string; hint: string; example: string; tip?: string; optional?: boolean }[] = [
-  { key: 'love', u: 'U1', name: 'LOVE', icon: '❤️ HEART', question: 'WHAT MAKES YOU HAPPY?',
+  { key: 'love', u: 'U1', name: 'LOVE', icon: 'HEART', question: 'WHAT MAKES YOU HAPPY?',
     hint: "Hobbies you lose track of time doing, content you binge, things you'd do all day for free.",
     example: 'e.g. gaming, fixing sneakers, cooking for family, anime, gym, watching reels' },
-  { key: 'help', u: 'U2', name: 'HELP', icon: '🤝 HANDS', question: 'WHAT DO PEOPLE ALWAYS COME TO YOU FOR?',
+  { key: 'help', u: 'U2', name: 'HELP', icon: 'HANDS', question: 'WHAT DO PEOPLE ALWAYS COME TO YOU FOR?',
     hint: "The compliment you always get, what's easy for you but hard for others, the advice friends ask you for.",
     example: 'e.g. calming people down, explaining math, picking outfits, fixing phones, planning trips',
     tip: 'Check your social media and see which type of content your feed is filled with.' },
-  { key: 'learned', u: 'U3', name: 'LEARNED', icon: '🧠 HEAD', question: 'WHAT SKILLS DID YOU EARN?',
+  { key: 'learned', u: 'U3', name: 'LEARNED', icon: 'HEAD', question: 'WHAT SKILLS DID YOU EARN?',
     hint: 'From school, college, courses, a job, a sport, church, a club, a certificate.',
     example: 'e.g. Excel, coding basics, first aid, customer service, Spanish, teamwork from soccer' },
-  { key: 'survived', u: 'U4', name: 'SURVIVED', icon: '👁️ EYES', question: 'WHAT PAIN AND BATTLES YOU SURVIVED?',
+  { key: 'survived', u: 'U4', name: 'SURVIVED', icon: 'EYES', question: 'WHAT PAIN AND BATTLES YOU SURVIVED?',
     hint: "A hard thing you went through, a problem that hurt you, what it forced you to learn.",
     example: "e.g. moving countries, being bullied, a parent's illness, failing a class, money stress at home", optional: true },
-  { key: 'walked', u: 'U5', name: 'WALKED', icon: '👟 FEET', question: 'WHAT IS YOUR JOURNEY?',
+  { key: 'walked', u: 'U5', name: 'WALKED', icon: 'FEET', question: 'WHAT IS YOUR JOURNEY?',
     hint: 'Everything that shaped you: the problems you solved alone, hard times you came through, how you learn, think, move or feel (including any disability, trauma or health condition), and the communities you know from the inside. Share only what feels comfortable.',
     example: 'e.g. translating for my parents, first in family at college, caring for a sibling, small-town life, ADHD helps me hyper focus, dyslexia taught me to learn by listening, using a wheelchair showed me which places aren\'t accessible', optional: true },
 ]

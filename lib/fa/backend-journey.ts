@@ -99,10 +99,9 @@ export async function unfairAdvantage(s: FASession, ip?: string) {
 }
 
 /** "U SURVIVED: You know…" → the U that helps them see this problem, and why. */
-const U_ICON: Record<string, string> = { LOVE: '❤️', HELP: '🤝', LEARNED: '🧠', SURVIVED: '👁️', WALKED: '👟' }
 function splitU(whyFit: string | null) {
   const m = whyFit?.match(/^U (LOVE|HELP|LEARNED|SURVIVED|WALKED)\s*:\s*([\s\S]+)$/)
-  return m ? { u: `${U_ICON[m[1]]} U ${m[1]}`, why: m[2] } : { u: undefined, why: whyFit ?? undefined }
+  return m ? { u: `U ${m[1]}`, why: m[2] } : { u: undefined, why: whyFit ?? undefined }
 }
 
 function toIdea(o: BackendIdea): Idea {

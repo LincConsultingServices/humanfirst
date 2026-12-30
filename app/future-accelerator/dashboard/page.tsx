@@ -52,7 +52,7 @@ export default function DashboardPage() {
     note(id, 'Sending…')
     try {
       const r = await api<{ to: string }>('/api/fa/report', { json: { sessionId: id, consent: true } })
-      note(id, `PDF sent to ${r.to} ✓`)
+      note(id, `PDF sent to ${r.to}`)
     } catch (e) {
       note(id, (e as Error).message)
     }
@@ -71,7 +71,7 @@ export default function DashboardPage() {
     note(id, 'Sending…')
     try {
       const r = await api<{ to: string }>('/api/fa/validator', { json: { action: 'email', id } })
-      note(id, `PDF sent to ${r.to} ✓`)
+      note(id, `PDF sent to ${r.to}`)
     } catch (e) {
       note(id, (e as Error).message)
     }
