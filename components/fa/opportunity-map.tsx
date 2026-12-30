@@ -1,6 +1,6 @@
 'use client'
 
-import { Briefcase, Rocket } from 'lucide-react'
+import { Check } from 'lucide-react'
 import type { CareerMap, FASession, Idea, Job, MarketGap } from '@/lib/fa/types'
 import { trackEvent } from './client'
 
@@ -28,10 +28,10 @@ const paper = 'rounded-lg bg-white text-fa-ink overflow-hidden shadow-[0_0_0_1px
 const th = 'px-3 py-3 text-left text-xs font-bold text-white align-bottom border-r border-white/30 last:border-r-0'
 const td = 'px-3 py-3 text-sm align-top border-t border-r border-fa-line last:border-r-0 leading-relaxed'
 
-function PageTitle({ icon, children, color }: { icon?: React.ReactNode; children: React.ReactNode; color: string }) {
+function PageTitle({ children, color }: { children: React.ReactNode; color: string }) {
   return (
     <div className="mb-3">
-      <h3 className="flex items-center gap-3 text-2xl md:text-3xl font-normal tracking-tight text-fa-ink">{icon}{children}</h3>
+      <h3 className="text-2xl md:text-3xl font-normal tracking-tight text-fa-ink">{children}</h3>
       <div className="mt-2 h-[3px] w-full" style={{ backgroundColor: color }} />
     </div>
   )
@@ -42,22 +42,21 @@ function Risk({ risk }: { risk: Idea['risk'] }) {
   return <span className="text-xs font-bold" style={{ color }}>{risk === 'Neutral' ? 'Neutral' : `${risk} risk`}</span>
 }
 
-type Select = { picked: string[]; toggle: (id: string) => void; max: number }
+type Select = { picked?: string; pick: (id: string) => void }
 
-function PickCell({ id, select }: { id: string; select: Select }) {
-  const n = select.picked.indexOf(id)
-  const on = n >= 0
+/** One choice per table: choosing another row switches it. */
+function PickCell({ id, name, select }: { id: string; name: string; select: Select }) {
+  const on = select.picked === id
   return (
     <td className={`${td} w-10 text-center`}>
       <button
         type="button"
-        onClick={() => select.toggle(id)}
+        onClick={() => select.pick(id)}
         aria-pressed={on}
-        aria-label={on ? (select.max > 1 ? `Picked #${n + 1}, click to remove` : 'Picked, click to remove') : 'Pick'}
-        disabled={select.max > 1 && !on && select.picked.length >= select.max}
-        className={`mx-auto flex h-7 w-7 items-center justify-center rounded border-2 text-xs font-black disabled:opacity-30 ${on ? 'border-fa-ink bg-fa-ink text-white' : 'border-fa-accent text-transparent hover:border-fa-ink'}`}
+        aria-label={on ? `Chosen: ${name}` : `Choose ${name}`}
+        className={`mx-auto flex h-7 w-7 items-center justify-center rounded-full border-2 ${on ? 'border-fa-ink bg-fa-ink text-white' : 'border-fa-accent text-transparent hover:border-fa-ink'}`}
       >
-        {on ? (select.max > 1 ? n + 1 : '✓') : '✓'}
+        <Check className="h-4 w-4" strokeWidth={3} aria-hidden />
       </button>
     </td>
   )
@@ -110,13 +109,13 @@ export function FounderTable({ ideas, title = 'FOUNDER PATH · MY TOP BUSINESS I
 }) {
   return (
     <section id="fa-founder" className="scroll-mt-6">
-      <PageTitle icon={<Rocket className="h-7 w-7" aria-hidden />} color={PB.founder}>{title}</PageTitle>
+      <PageTitle color={PB.founder}>{title}</PageTitle>
       <p className="mb-4 text-sm font-bold text-fa-body">{note}</p>
       <div className={`${paper} relative overflow-x-auto`}>
         <table className="w-full min-w-[1000px] border-collapse">
           <thead style={{ backgroundColor: PB.founder }}>
             <tr>
-              {select && <th className={th}>Pick</th>}
+              {select && <th className={th}>Choose</th>}
               <th className={`${th} w-10`}>#</th>
               <th className={th}>Idea</th>
               <th className={th}>Solution only I can build</th>
@@ -130,7 +129,7 @@ export function FounderTable({ ideas, title = 'FOUNDER PATH · MY TOP BUSINESS I
           <tbody>
             {ideas.map((i, n) => (
               <tr key={i.id} style={highlight?.includes(i.id) ? { backgroundColor: PB.founderLight } : undefined}>
-                {select && <PickCell id={i.id} select={select} />}
+                {select && <PickCell id={i.id} name={i.idea} select={select} />}
                 <td className={`${td} font-bold`} style={{ color: PB.dark }}>{n + 1}</td>
                 <td className={`${td} min-w-[140px] font-bold`}>
                   {i.idea}
@@ -177,13 +176,13 @@ export function HiredTable({ jobs, title = 'HIRED PATH · MY TOP JOB TITLE', not
 }) {
   return (
     <section id="fa-hired" className="scroll-mt-6">
-      <PageTitle icon={<Briefcase className="h-7 w-7" aria-hidden />} color={PB.founder}>{title}</PageTitle>
+      <PageTitle color={PB.founder}>{title}</PageTitle>
       <p className="mb-4 text-sm font-bold text-fa-body">{note}</p>
       <div className={`${paper} relative overflow-x-auto`}>
         <table className="w-full min-w-[1000px] border-collapse">
           <thead style={{ backgroundColor: PB.hired }}>
             <tr>
-              {select && <th className={th}>Pick</th>}
+              {select && <th className={th}>Choose</th>}
               <th className={`${th} w-10`}>#</th>
               <th className={th}>Job title</th>
               <th className={th}>Solution only I can build</th>
@@ -197,7 +196,7 @@ export function HiredTable({ jobs, title = 'HIRED PATH · MY TOP JOB TITLE', not
           <tbody>
             {jobs.map((j, n) => (
               <tr key={j.id}>
-                {select && <PickCell id={j.id} select={select} />}
+                {select && <PickCell id={j.id} name={j.title} select={select} />}
                 <td className={`${td} font-bold`} style={{ color: PB.dark }}>{n + 1}</td>
                 <td className={`${td} min-w-[140px] font-bold`}>
                   {j.title}
@@ -263,7 +262,7 @@ export function CareerMapView({ s, name, idea, job }: { s: FASession; name?: str
 
         <div className="mb-4 grid border border-fa-line md:grid-cols-2">
           <div style={{ backgroundColor: PB.founderLight }}>
-            <p className="flex items-center justify-center gap-2 py-2 text-sm font-bold text-white" style={{ backgroundColor: PB.founder }}><Rocket className="h-4 w-4" aria-hidden /> FOUNDER PATH</p>
+            <p className="py-2 text-center text-sm font-bold text-white" style={{ backgroundColor: PB.founder }}>FOUNDER PATH</p>
             {row('My #1 idea:', idea?.idea)}
             {row('Solution only I can build:', idea?.solution)}
             {row('Target audience:', idea?.audience)}
@@ -272,7 +271,7 @@ export function CareerMapView({ s, name, idea, job }: { s: FASession; name?: str
             {row('First step with $0 this week:', idea?.firstStep)}
           </div>
           <div style={{ backgroundColor: PB.hiredLight }}>
-            <p className="flex items-center justify-center gap-2 py-2 text-sm font-bold text-white" style={{ backgroundColor: PB.hired }}><Briefcase className="h-4 w-4" aria-hidden /> HIRED PATH</p>
+            <p className="py-2 text-center text-sm font-bold text-white" style={{ backgroundColor: PB.hired }}>HIRED PATH</p>
             {row('My #1 job title:', job ? `${job.title}${job.emerging ? ' (Emerging)' : ''}` : '')}
             {row('Solution only I can build:', job?.solution)}
             {row('Target companies:', job?.targetCompanies)}
@@ -289,7 +288,7 @@ export function CareerMapView({ s, name, idea, job }: { s: FASession; name?: str
               <tbody>
                 {([['This week', m.nextActions.thisWeek], ['In 14 days', m.nextActions.in14Days], ['In 30 days', m.nextActions.in30Days]] as const).map(([k, v]) => (
                   <tr key={k}>
-                    <td className={`${cell} w-8 text-center`} style={{ color: PB.dark }}>☐</td>
+                    <td className={`${cell} w-8 text-center`}><span className="inline-block h-3.5 w-3.5 border-2" style={{ borderColor: PB.dark }} aria-hidden /></td>
                     <td className={`${cell} w-24 font-bold`} style={{ color: PB.dark }}>{k}</td>
                     <td className={cell}>{v}</td>
                   </tr>

@@ -121,7 +121,7 @@ function StartScreen({ onCreated }: { onCreated: (v: Validation, auto?: boolean)
           <div className="mb-6">
             <label className={ui.label} htmlFor="v-pick">CHOOSE ONE OF YOUR BUSINESS IDEAS</label>
             <select id="v-pick" className={ui.input} value={ideaId} onChange={(e) => pick(e.target.value)}>
-              <option value="">✍️ Enter a new idea instead</option>
+              <option value="">Enter a new idea instead</option>
               {top.length > 0 && <optgroup label="My Opportunity Map">{top.map((i) => <option key={i!.id} value={i!.id}>{i!.idea}</option>)}</optgroup>}
               {others.length > 0 && <optgroup label="Other generated ideas">{others.map((i) => <option key={i.id} value={i.id}>{i.idea}</option>)}</optgroup>}
             </select>

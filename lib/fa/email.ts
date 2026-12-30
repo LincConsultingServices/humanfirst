@@ -73,10 +73,10 @@ export function mapEmailHtml(s: FASession, p: { fullName?: string }) {
 <p style="font-size:16px;margin:0 0 12px">Hi ${esc(first)},</p>
 <p style="margin:0 0 16px">Here is your <b>Opportunity Map</b>, built from your 5 U's. The full map is attached as a PDF.</p>
 ${s.unfairAdvantage ? `<div style="border-left:3px solid #D4A017;padding:4px 0 4px 14px;margin:0 0 20px">${label('MY UNFAIR ADVANTAGE')}<p style="margin:0;font-size:16px;font-weight:bold">${esc(s.unfairAdvantage.statement)}</p></div>` : ''}
-${ideas.length ? `${label('🚀 FOUNDER PATH · BUSINESS IDEAS')}
+${ideas.length ? `${label(ideas.length > 1 ? 'FOUNDER PATH · BUSINESS IDEAS' : 'FOUNDER PATH · MY BUSINESS IDEA')}
 <table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin:0 0 20px"><tr>${th('#')}${th('Idea')}${th('Target audience')}${th('AI disruption risk')}${th('First step with $0 this week')}</tr>
 ${ideas.map((i, n) => `<tr>${td(n + 1)}${td(i.idea, true)}${td(i.audience)}${td(i.risk)}${td(i.firstStep)}</tr>`).join('')}</table>` : ''}
-${jobs.length ? `${label('💼 HIRED PATH · JOB TITLES')}
+${jobs.length ? `${label(jobs.length > 1 ? 'HIRED PATH · JOB TITLES' : 'HIRED PATH · MY JOB TITLE')}
 <table width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin:0 0 8px"><tr>${th('#')}${th('Job title')}${th('Target companies')}${th('AI disruption risk')}${th('First step to build my portfolio this week')}</tr>
 ${jobs.map((j, n) => `<tr>${td(n + 1)}${td(`${j.title}${j.emerging ? ' (Emerging)' : ''}`, true)}${td(j.targetCompanies.join(', '))}${td(j.risk)}${td(j.portfolioStep)}</tr>`).join('')}</table>` : ''}
 <p style="margin:16px 0 0">Your next step: open your map, pick the business idea you want to <b>validate</b>, or the job title you want to turn into a <b>business plan</b> for your interview.</p>

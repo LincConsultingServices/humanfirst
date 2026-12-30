@@ -170,18 +170,17 @@ export async function POST(req: NextRequest) {
         summary: r.idea ? `${body.action === 'combine' ? 'Combined' : '$0 version'}: ${r.idea.idea}` : 'Skeptic review', challenges: r.criticisms, newIdeaId: r.idea?.id, at: now,
       })
     } else {
-      const ideas = body.ideaIds.map((x) => s.ideas.find((i) => i.id === x)).filter(Boolean) as FASession['ideas']
-      const jobs = body.jobIds.map((x) => s.jobs.find((j) => j.id === x)).filter(Boolean) as FASession['jobs']
-      if (!ideas.length || !jobs.length) return fail('Please pick your top ideas and job titles.')
-      // FINAL TABLE: their picks with Low risk at the top. The map's #1 is their own first pick
-      // ("Pick your top preference"), which is not always the lowest risk.
-      s.topIdeas = safestFirst(ideas).map((i) => i.id)
-      s.topJobs = safestFirst(jobs).map((j) => j.id)
-      s.map = buildMap(s, ideas[0], jobs[0])
-      s.mapIdeaId = ideas[0].id
-      s.mapJobId = jobs[0].id
+      // One idea and one job go to the final stage. A page opened before this change may still send five: the first one counts.
+      const idea = s.ideas.find((i) => i.id === body.ideaIds[0])
+      const job = s.jobs.find((j) => j.id === body.jobIds[0])
+      if (!idea || !job) return fail('Please pick one business idea and one job title.')
+      s.topIdeas = [idea.id]
+      s.topJobs = [job.id]
+      s.map = buildMap(s, idea, job)
+      s.mapIdeaId = idea.id
+      s.mapJobId = job.id
       s.stage = 'map'
-      await savePitch(s, ideas[0])
+      await savePitch(s, idea)
       await track('top5_selected', { sessionId: s.id })
     }
 

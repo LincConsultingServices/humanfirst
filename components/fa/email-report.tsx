@@ -21,7 +21,7 @@ export function EmailReportButton({ validationId, version, label = 'EMAIL ME THE
     setNote('Sending…')
     try {
       const r = await api<{ to: string }>('/api/fa/validator', { json: { action: 'email', id: validationId, version: version ?? undefined } })
-      setNote(`PDF sent to ${r.to} ✓`)
+      setNote(`PDF sent to ${r.to}`)
     } catch (e) {
       if ((e as Error & { status?: number }).status === 401) {
         setNote(null)

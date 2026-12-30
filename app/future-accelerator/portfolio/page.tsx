@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { Briefcase, Download } from 'lucide-react'
+import { Download } from 'lucide-react'
 import { PhasePage } from '@/components/fa/phase-page'
 import { api, trackEvent } from '@/components/fa/client'
 import { AuthForms, type PublicUser } from '@/components/fa/auth-forms'
@@ -123,10 +123,10 @@ function PortfolioView({ p: initial, user }: { p: Portfolio; user: PublicUser })
     <div className="grid gap-6">
       <div>
         <div className="flex flex-wrap items-center gap-3 mb-4">
-          <p className={ui.eyebrow}>💼 HIRED PATH · MY ATS PORTFOLIO</p>
+          <p className={ui.eyebrow}>HIRED PATH · MY ATS PORTFOLIO</p>
           <DemoBadge mode={p.aiMode} />
         </div>
-        <h1 className="flex items-center gap-3 text-3xl md:text-5xl font-black leading-[0.95] mb-3"><Briefcase className="h-9 w-9 shrink-0" aria-hidden /> {p.jobTitle}</h1>
+        <h1 className="text-3xl md:text-5xl font-black leading-[0.95] mb-3">{p.jobTitle}</h1>
         <div className="mt-2 h-[3px] w-full" style={{ backgroundColor: PB.founder }} />
       </div>
       <div className="flex flex-wrap items-center gap-3">
