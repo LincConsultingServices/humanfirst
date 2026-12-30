@@ -371,27 +371,30 @@ async function renderMapPdf(s: FASession, profile: Profile) {
     })
   }
 
-  w.heading(`Founder path - my top ${ideas.length} business ideas`, PB_FOUNDER)
-  ideas.forEach((i, n) => {
-    w.para(`${n + 1}. ${i.idea}`, { size: 12, bold: true, gap: 4 })
-    w.kv('Solution only I can build', i.solution)
-    w.kv('Target audience', i.audience)
-    w.kv('AI disruption risk', i.risk)
-    w.kv('Business keywords', i.keywords)
-    w.kv('First step with $0 this week', i.firstStep)
-    w.y += 4
-  })
+  // One pick per path is already written out in full on the map below; the lists are for older journeys with more picks.
+  if (!(m && idea1 && job1 && ideas.length === 1 && jobs.length === 1)) {
+    w.heading(ideas.length > 1 ? `Founder path - my top ${ideas.length} business ideas` : 'Founder path - my business idea', PB_FOUNDER)
+    ideas.forEach((i, n) => {
+      w.para(`${n + 1}. ${i.idea}`, { size: 12, bold: true, gap: 4 })
+      w.kv('Solution only I can build', i.solution)
+      w.kv('Target audience', i.audience)
+      w.kv('AI disruption risk', i.risk)
+      w.kv('Business keywords', i.keywords)
+      w.kv('First step with $0 this week', i.firstStep)
+      w.y += 4
+    })
 
-  w.heading(`Hired path - my top ${jobs.length} job titles`, PB_HIRED)
-  jobs.forEach((j, n) => {
-    w.para(`${n + 1}. ${j.title}${j.emerging ? ' (Emerging)' : ''}`, { size: 12, bold: true, gap: 4 })
-    w.kv('Solution only I can build', j.solution)
-    w.kv('Target companies', j.targetCompanies)
-    w.kv('AI disruption risk', j.risk)
-    w.kv('Resume keywords', j.keywords)
-    w.kv('First step to build my portfolio this week', j.portfolioStep)
-    w.y += 4
-  })
+    w.heading(jobs.length > 1 ? `Hired path - my top ${jobs.length} job titles` : 'Hired path - my job title', PB_HIRED)
+    jobs.forEach((j, n) => {
+      w.para(`${n + 1}. ${j.title}${j.emerging ? ' (Emerging)' : ''}`, { size: 12, bold: true, gap: 4 })
+      w.kv('Solution only I can build', j.solution)
+      w.kv('Target companies', j.targetCompanies)
+      w.kv('AI disruption risk', j.risk)
+      w.kv('Resume keywords', j.keywords)
+      w.kv('First step to build my portfolio this week', j.portfolioStep)
+      w.y += 4
+    })
+  }
 
   if (m && idea1 && job1) {
     w.heading('My Career Accelerator Map', PB_DARK)
